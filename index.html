@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>V-ELECTRONICS // SECURE NEXUS</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* * =================================================================
+         * CORE ARCHITECTURE
+         * =================================================================
+         */
+        :root {
+            --bg-deep: #050505;
+            --bg-glass: rgba(20, 25, 30, 0.6);
+            --bg-card: rgba(10, 12, 16, 0.8);
+            
+            /* GAME IDENTITY COLORS */
+            --c-lfr: #00f3ff;    /* Cyan */
+            --c-maze: #bc13fe;   /* Purple */
+            --c-race: #ff003c;   /* Red */
+            --c-sumo: #ffae00;   /* Gold */
+            --c-soccer: #00ff66; /* Green */
+
+            --void: #000000;
+            --font-head: 'Orbitron', sans-serif;
+            --font-ui: 'Rajdhani', sans-serif;
+            --font-code: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            background-color: var(--bg-deep); 
+            color: #fff; 
+            font-family: var(--font-ui); 
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex; flex-direction: column;
+        }
+
+        /* CUSTOM SCROLLBAR */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--void); }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--c-lfr); }
+
+        /* * =================================================================
+         * BACKGROUND FX
+         * =================================================================
+         */
+        #canvas-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; opacity: 0.3; pointer-events: none;
+        }
+        
+        .scanline-overlay {
+            position: fixed; inset: 0; pointer-events: none; z-index: 900;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, #000 3px);
+            opacity: 0.1;
+        }
+
+        /* * =================================================================
+         * CLOUDFLARE LOADING CURTAIN
+         * =================================================================
+         */
+        #loader {
+            position: fixed; inset: 0; background: #0a0a0a; z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 0.8s ease; padding: 20px; text-align: center;
+        }
+        
+        .loader-spinner {
+            width: 60px; height: 60px; 
+            border: 4px solid rgba(255,255,255,0.1); 
+            border-left-color: #f48120; /* Cloudflare Orange */
+            border-radius: 50%; 
+            animation: spin 1s linear infinite; 
+            margin-bottom: 30px;
+        }
+
+        .loader-title { font-family: var(--font-head); font-size: 1.5rem; margin-bottom: 10px; }
+        .loader-text { font-family: var(--font-ui); font-size: 1.1rem; color: #888; margin-bottom: 40px; }
+        
+        .cf-details {
+            display: flex; flex-direction: column; gap: 10px; font-family: var(--font-code); font-size: 0.7rem; color: #555;
+            align-items: center;
+        }
+        @media(min-width: 600px) {
+             .cf-details { flex-direction: row; gap: 20px; }
+        }
+
+        .cf-badge { display: flex; align-items: center; gap: 8px; color: #fff; }
+        .cf-icon { color: #f48120; font-size: 1.2rem; }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* * =================================================================
+         * NAVIGATION & HEADER
+         * =================================================================
+         */
+        nav {
+            position: sticky; top: 0; z-index: 100;
+            background: rgba(5, 5, 5, 0.85); backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 15px 5%; display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 10px;
+        }
+        
+        .brand { font-family: var(--font-head); font-weight: 900; font-size: 1.5rem; letter-spacing: 2px; color: #fff; }
+        .brand span { color: var(--c-lfr); }
+        
+        .status-pill {
+            font-family: var(--font-code); font-size: 0.7rem; 
+            padding: 5px 12px; border: 1px solid var(--c-lfr); 
+            color: var(--c-lfr); background: rgba(0, 243, 255, 0.05);
+            display: flex; align-items: center; gap: 8px; white-space: nowrap;
+        }
+        .dot { width: 6px; height: 6px; background: var(--c-lfr); border-radius: 50%; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 0.5; box-shadow: 0 0 0px var(--c-lfr); } 50% { opacity: 1; box-shadow: 0 0 10px var(--c-lfr); } 100% { opacity: 0.5; box-shadow: 0 0 0px var(--c-lfr); } }
+
+        /* * =================================================================
+         * MAIN LAYOUT
+         * =================================================================
+         */
+        .container {
+            width: 90%; max-width: 1400px; margin: 30px auto; flex: 1;
+            display: grid; grid-template-columns: 1fr 350px; gap: 30px;
+            padding-bottom: 60px; /* Space for ticker */
+        }
+
+        /* --- HERO SECTION --- */
+        .hero-banner {
+            grid-column: 1 / -1;
+            padding: 40px; border: 1px solid rgba(255, 255, 255, 0.1);
+            background: linear-gradient(135deg, rgba(20,20,20,0.5), rgba(5,5,5,0.8));
+            position: relative; overflow: hidden;
+            display: flex; flex-direction: column; gap: 15px;
+        }
+        .hero-banner::before { content:''; position: absolute; left: 0; top: 0; width: 4px; height: 100%; background: var(--c-sumo); }
+        
+        .hero-tag { font-family: var(--font-code); color: var(--c-sumo); font-size: 0.8rem; letter-spacing: 2px; animation: blink 2s infinite; }
+        .hero-title { font-family: var(--font-head); font-size: 2.2rem; line-height: 1.2; max-width: 900px; text-transform: uppercase; }
+        .hero-desc { color: #ccc; font-size: 1.1rem; max-width: 700px; font-weight: 500; }
+        
+        .domain-box {
+            display: inline-block; padding: 20px 30px; margin-top: 15px;
+            background: rgba(0,0,0,0.6); border: 1px dashed var(--c-lfr);
+            font-family: var(--font-code); color: var(--c-lfr); font-size: 1.1rem;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.1); user-select: text; cursor: text;
+            word-break: break-all; /* CRITICAL FOR MOBILE */
+        }
+
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* --- LEFT COLUMN: PROJECTS --- */
+        .project-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--bg-card); border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative; overflow: hidden;
+            display: flex; flex-direction: column; height: 340px;
+            opacity: 0; animation: fadeUp 0.6s forwards;
+            text-decoration: none;
+        }
+        
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card:nth-child(1) { animation-delay: 0.1s; }
+        .card:nth-child(2) { animation-delay: 0.2s; }
+        .card:nth-child(3) { animation-delay: 0.3s; }
+        .card:nth-child(4) { animation-delay: 0.4s; }
+        .card:nth-child(5) { animation-delay: 0.5s; }
+
+        .card:hover { transform: translateY(-5px); box-shadow: 0 15px 50px rgba(0,0,0,0.5); }
+        .card:active { transform: scale(0.98); } /* Mobile touch feedback */
+        
+        .card-visual {
+            height: 150px; background: rgba(255,255,255,0.02);
+            display: flex; justify-content: center; align-items: center;
+            font-size: 4rem; border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: 0.3s; color: #444;
+        }
+        
+        .card.lfr:hover { border-color: var(--c-lfr); }
+        .card.lfr:hover .card-visual { color: var(--c-lfr); text-shadow: 0 0 30px var(--c-lfr); }
+        
+        .card.maze:hover { border-color: var(--c-maze); }
+        .card.maze:hover .card-visual { color: var(--c-maze); text-shadow: 0 0 30px var(--c-maze); }
+        
+        .card.race:hover { border-color: var(--c-race); }
+        .card.race:hover .card-visual { color: var(--c-race); text-shadow: 0 0 30px var(--c-race); }
+
+        .card.sumo:hover { border-color: var(--c-sumo); }
+        .card.sumo:hover .card-visual { color: var(--c-sumo); text-shadow: 0 0 30px var(--c-sumo); }
+
+        .card.soccer:hover { border-color: var(--c-soccer); }
+        .card.soccer:hover .card-visual { color: var(--c-soccer); text-shadow: 0 0 30px var(--c-soccer); }
+
+        .card-content { padding: 25px; flex: 1; display: flex; flex-direction: column; }
+        .card-header { font-family: var(--font-head); font-size: 1.3rem; color: #fff; }
+        .card-sub { font-family: var(--font-code); font-size: 0.7rem; margin-bottom: 10px; display: block; opacity: 0.8; }
+        .card-text { font-size: 0.9rem; color: #888; line-height: 1.5; }
+        
+        /* --- RIGHT COLUMN: SUPPLY & STATUS --- */
+        .sidebar { display: flex; flex-direction: column; gap: 30px; }
+
+        .widget {
+            background: var(--bg-glass); border: 1px solid rgba(255,255,255,0.1); padding: 25px;
+            backdrop-filter: blur(10px); position: relative;
+        }
+        .widget-title { 
+            font-family: var(--font-head); font-size: 1rem; color: #fff; 
+            border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 20px;
+        }
+
+        .btn-supply {
+            display: flex; align-items: center; justify-content: space-between;
+            width: 100%; padding: 15px 20px; margin-bottom: 15px;
+            background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);
+            color: #fff; text-decoration: none; transition: 0.3s;
+        }
+        .btn-supply:hover { background: rgba(255,255,255,0.1); border-color: var(--c-lfr); transform: translateX(5px); }
+        .btn-supply:active { transform: scale(0.98); }
+        .btn-supply div { display: flex; flex-direction: column; }
+        .btn-main { font-family: var(--font-head); font-size: 0.9rem; }
+        .btn-sub { font-family: var(--font-code); font-size: 0.7rem; color: #888; }
+        .icon-arrow { color: var(--c-lfr); font-size: 1.2rem; }
+
+        .dev-log { font-family: var(--font-code); font-size: 0.7rem; color: #666; max-height: 150px; overflow-y: auto; }
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #111; padding-bottom: 2px; }
+        .log-time { color: var(--c-lfr); margin-right: 5px; }
+
+        /* * =================================================================
+         * FOOTER MARQUEE
+         * =================================================================
+         */
+        .ticker-wrap {
+            position: fixed; bottom: 0; width: 100%; height: 40px;
+            background: var(--void); border-top: 1px solid var(--c-lfr);
+            overflow: hidden; z-index: 500;
+            display: flex; align-items: center;
+        }
+        .ticker {
+            display: inline-block; white-space: nowrap;
+            padding-left: 100%; animation: ticker 30s linear infinite;
+        }
+        .ticker-item {
+            display: inline-block; padding: 0 30px;
+            font-family: var(--font-code); font-size: 0.8rem; color: var(--c-lfr);
+        }
+        @keyframes ticker { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
+
+        /* * =================================================================
+         * RESPONSIVE OPTIMIZATION (MOBILE & TABLET)
+         * =================================================================
+         */
+        @media (max-width: 1100px) {
+            .container { grid-template-columns: 1fr; gap: 40px; }
+            .sidebar { order: 2; /* Sidebar goes below projects on tablets */ }
+        }
+
+        @media (max-width: 600px) {
+            nav { justify-content: center; }
+            .brand { font-size: 1.2rem; }
+            .hero-banner { padding: 25px; }
+            .hero-title { font-size: 1.5rem; }
+            .domain-box { padding: 15px; font-size: 0.9rem; width: 100%; text-align: center; }
+            
+            .project-grid { grid-template-columns: 1fr; /* Single column cards on phone */ }
+            .card { height: auto; min-height: 320px; }
+            
+            .widget { padding: 15px; }
+            .ticker-item { font-size: 0.7rem; }
+            
+            /* Adjust Loader for small screens */
+            .loader-spinner { width: 50px; height: 50px; }
+            .loader-title { font-size: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas-layer"></canvas>
+    <div class="scanline-overlay"></div>
+
+    <div id="loader">
+        <div class="loader-spinner"></div>
+        <div class="loader-title">V-ELECTRONICS</div>
+        <div class="loader-text">ESTABLISHING SECURE CONNECTION...</div>
+        
+        <div class="cf-details">
+            <div class="cf-badge">
+                <span class="cf-icon">☁</span> 
+                Protected by <strong>Cloudflare</strong>
+            </div>
+            <div>Ray ID: <span id="ray-id">LOADING...</span></div>
+        </div>
+    </div>
+
+    <nav>
+        <div class="brand">V <span>ELECTRONICS</span></div>
+        <div class="status-pill">
+            <div class="dot"></div>
+            SYSTEM ONLINE
+        </div>
+    </nav>
+
+    <div class="container">
+        
+        <header class="hero-banner">
+            <span class="hero-tag">⚠ SYSTEM ANNOUNCEMENT</span>
+            <h1 class="hero-title">NEXT GENERATION ROBOTICS PLATFORM</h1>
+            <p class="hero-desc">We are migrating operations to a dedicated high-performance infrastructure. please be waited for App and Website through out Domain</p>
+            <div class="domain-box">
+                velectronicsindustriesin.dpdns.org
+            </div>
+        </header>
+
+        <main class="project-grid">
+            
+            <a href="lfr0.html" class="card lfr" onclick="localStorage.setItem('v_mode', 'LFR')">
+                <div class="card-visual">∿</div>
+                <div class="card-content">
+                    <div class="card-header">LFR PROTOCOL</div>
+                    <span class="card-sub" style="color:var(--c-lfr)">AUTONOMOUS TRACKING</span>
+                    <p class="card-text">High-speed PID logic calibration, junction detection, and path optimization.</p>
+                </div>
+            </a>
+
+            <a href="maze.html" class="card maze" onclick="localStorage.setItem('v_mode', 'MAZE')">
+                <div class="card-visual">▦</div>
+                <div class="card-content">
+                    <div class="card-header">MAZE SOLVER</div>
+                    <span class="card-sub" style="color:var(--c-maze)">MAPPING & PATHING</span>
+                    <p class="card-text">Micromouse algorithms (Flood Fill) for unknown terrain navigation and mapping.</p>
+                </div>
+            </a>
+
+            <a href="racebotstu.html" class="card race" onclick="localStorage.setItem('v_mode', 'RACE')">
+                <div class="card-visual">⚡</div>
+                <div class="card-content">
+                    <div class="card-header">ROBO RACE</div>
+                    <span class="card-sub" style="color:var(--c-race)">HIGH VELOCITY</span>
+                    <p class="card-text">Competitive racing chassis tuning, high-torque motor control and drift physics.</p>
+                </div>
+            </a>
+
+            <a href="SUMO.html" class="card sumo" onclick="localStorage.setItem('v_mode', 'SUMO')">
+                <div class="card-visual">🛡</div>
+                <div class="card-content">
+                    <div class="card-header">ROBO SUMO</div>
+                    <span class="card-sub" style="color:var(--c-sumo)">COMBAT PHYSICS</span>
+                    <p class="card-text">Autonomous opponent detection, edge sensing, and high-traction pushing power.</p>
+                </div>
+            </a>
+
+            <a href="soccer.html" class="card soccer" onclick="localStorage.setItem('v_mode', 'SOCCER')">
+                <div class="card-visual">⚽</div>
+                <div class="card-content">
+                    <div class="card-header">ROBO SOCCER</div>
+                    <span class="card-sub" style="color:var(--c-soccer)">OMNI-DIRECTIONAL</span>
+                    <p class="card-text">Multi-agent coordination, striker mechanisms, and omni-wheel drive systems.</p>
+                </div>
+            </a>
+
+        </main>
+
+        <aside class="sidebar">
+            <div class="widget">
+                <div class="widget-title">LOGISTICS & SUPPLY</div>
+                
+                <a href="https://shopify/velectronicsindustriesin.com" target="_blank" class="btn-supply">
+                    <div>
+                        <span class="btn-main">OFFICIAL STORE</span>
+                        <span class="btn-sub">VIA SHOPIFY</span>
+                    </div>
+                    <span class="icon-arrow">→</span>
+                </a>
+
+                <a href="https://www.instagram.com/v.electronics.pvt.ltd/" target="_blank" class="btn-supply">
+                    <div>
+                        <span class="btn-main">INSTAGRAM</span>
+                        <span class="btn-sub">DIRECT COMMS</span>
+                    </div>
+                    <span class="icon-arrow">↗</span>
+                </a>
+            </div>
+
+            <div class="widget">
+                <div class="widget-title">DEPLOYMENT LOG</div>
+                <div class="dev-log" id="log-feed">
+                    </div>
+            </div>
+        </aside>
+
+    </div>
+
+    <div class="ticker-wrap">
+        <div class="ticker">
+            <div class="ticker-item">WARNING: WEB PORTAL UNDER CONSTRUCTION</div>
+            <div class="ticker-item">MOBILE APP: BETA BUILD 0.9.1</div>
+            <div class="ticker-item">DOMAIN SECURED: velectronicsindustriesin.dpdns.org</div>
+            <div class="ticker-item">NEW MODULE: ROBO SUMO ONLINE</div>
+            <div class="ticker-item">CHECK SHOPIFY FOR HARDWARE AVAILABILITY</div>
+            <div class="ticker-item">WARNING: WEB PORTAL UNDER CONSTRUCTION</div>
+            <div class="ticker-item">MOBILE APP: BETA BUILD 0.9.1</div>
+            <div class="ticker-item">DOMAIN SECURED: velectronicsindustriesin.dpdns.org</div>
+        </div>
+    </div>
+
+    <script>
+        // --- GENERATE FAKE RAY ID FOR CLOUDFLARE ---
+        document.getElementById('ray-id').innerText = Math.random().toString(36).substring(2, 10).toUpperCase() + " • " + "ORD";
+
+        // --- PARTICLES BACKGROUND ---
+        const canvas = document.getElementById('canvas-layer');
+        const ctx = canvas.getContext('2d');
+        let w, h, nodes = [];
+
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            initNodes();
+        }
+
+        function initNodes() {
+            nodes = [];
+            for(let i=0; i<70; i++) {
+                nodes.push({
+                    x: Math.random() * w,
+                    y: Math.random() * h,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: (Math.random() - 0.5) * 0.5
+                });
+            }
+        }
+
+        function drawNodes() {
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = '#00f3ff';
+            ctx.strokeStyle = 'rgba(0, 243, 255, 0.1)';
+
+            nodes.forEach(node => {
+                node.x += node.vx;
+                node.y += node.vy;
+
+                if(node.x < 0 || node.x > w) node.vx *= -1;
+                if(node.y < 0 || node.y > h) node.vy *= -1;
+
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Connect nodes
+                nodes.forEach(other => {
+                    let dx = node.x - other.x;
+                    let dy = node.y - other.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if(dist < 150) {
+                        ctx.beginPath();
+                        ctx.moveTo(node.x, node.y);
+                        ctx.lineTo(other.x, other.y);
+                        ctx.stroke();
+                    }
+                });
+            });
+            requestAnimationFrame(drawNodes);
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        drawNodes();
+
+        // --- LOADER LOGIC ---
+        window.onload = () => {
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                loader.style.opacity = 0;
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                    initLogs();
+                }, 800);
+            }, 2500); // Wait 2.5s to show off the Cloudflare screen
+        };
+
+        // --- DEV LOG SIMULATOR ---
+        const logs = [
+            "Initializing secure handshake...",
+            "Loading game assets: Sumo, LFR...",
+            "Ping test: 14ms [OK]",
+            "Shopify API: Connected",
+            "Checking mobile responsiveness...",
+            "V-Storm Protocol: Active",
+            "User Session: Guest",
+            "Encryption: 256-bit",
+            "Updating Grid Coordinates..."
+        ];
+        
+        function initLogs() {
+            const container = document.getElementById('log-feed');
+            let i = 0;
+            setInterval(() => {
+                const div = document.createElement('div');
+                div.className = 'log-entry';
+                const time = new Date().toLocaleTimeString('en-US', {hour12: false, hour: '2-digit', minute:'2-digit', second:'2-digit'});
+                div.innerHTML = `<span class="log-time">[${time}]</span> ${logs[i % logs.length]}`;
+                container.prepend(div);
+                i++;
+                if (container.children.length > 8) container.lastChild.remove();
+            }, 1500);
+        }
+
+    </script>
+</body>
+</html>

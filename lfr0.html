@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V-STORM MK IV // KERNEL SOURCE</title>
+    <!-- FONTS -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* * =================================================================
+         * V-STORM OS STYLESHEET [CLASSIFIED]
+         * =================================================================
+         */
+
+        :root {
+            /* THEME VARIABLES */
+            --bg-deep: #050505;
+            --bg-panel: rgba(12, 12, 14, 0.95);
+            --bg-code: #000;
+            
+            --neon-cyan: #00f3ff;
+            --neon-red: #ff003c;
+            --neon-gold: #ffd700;
+            --neon-green: #00ff41;
+            
+            --font-main: 'Rajdhani', sans-serif;
+            --font-head: 'Orbitron', sans-serif;
+            --font-code: 'JetBrains Mono', monospace;
+            
+            --spacing-header: 60px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+        
+        body {
+            background-color: var(--bg-deep);
+            color: #ccc;
+            font-family: var(--font-main);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* CRT SCANLINES */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute; top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+            background-size: 100% 3px;
+            z-index: 99999;
+            pointer-events: none;
+        }
+
+        /* SCROLLBARS */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--neon-cyan); }
+
+        /* =================================================================
+           LAYER 1: BOOT & AUTH
+           ================================================================= */
+        #boot-layer {
+            position: fixed; inset: 0; z-index: 10000;
+            background: #000;
+            display: flex; flex-direction: column; justify-content: flex-end;
+            padding: 40px;
+            font-family: var(--font-code);
+            font-size: 12px;
+            color: var(--neon-cyan);
+        }
+        .boot-txt { margin-bottom: 2px; opacity: 0; animation: fade 0.05s forwards; }
+        @keyframes fade { to { opacity: 1; } }
+
+        #lock-layer {
+            position: fixed; inset: 0; z-index: 9000;
+            background: rgba(0,0,0,0.95);
+            display: flex; align-items: center; justify-content: center;
+            backdrop-filter: blur(10px);
+            transition: 0.5s;
+        }
+        .login-box {
+            width: 400px; padding: 40px;
+            border: 1px solid var(--neon-cyan);
+            background: rgba(5,10,15,0.9);
+            box-shadow: 0 0 30px rgba(0,243,255,0.1);
+            text-align: center;
+        }
+        .login-input {
+            background: transparent; border: none; border-bottom: 2px solid #333;
+            color: var(--neon-cyan); font-family: var(--font-head); font-size: 2rem;
+            width: 100%; text-align: center; margin: 20px 0; letter-spacing: 5px;
+        }
+        .login-btn {
+            background: var(--neon-cyan); color: #000; border: none;
+            width: 100%; padding: 15px; font-family: var(--font-head); font-weight: 900;
+            cursor: pointer; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+        }
+        .login-btn:hover { background: #fff; box-shadow: 0 0 20px var(--neon-cyan); }
+
+        /* =================================================================
+           LAYER 2: MAIN INTERFACE
+           ================================================================= */
+        #interface {
+            display: grid;
+            grid-template-columns: 320px 1fr 450px; /* Wider right panel for code */
+            grid-template-rows: 60px 1fr 200px;
+            height: 100vh;
+            opacity: 0; pointer-events: none; transition: opacity 1s;
+        }
+
+        header {
+            grid-column: 1 / -1; background: rgba(0,0,0,0.8); border-bottom: 1px solid #222;
+            display: flex; justify-content: space-between; align-items: center; padding: 0 20px;
+        }
+        .brand { font-family: var(--font-head); font-size: 1.6rem; letter-spacing: 2px; color: #fff; }
+        .brand span { color: var(--neon-cyan); }
+
+        /* PANELS */
+        .panel { background: var(--bg-panel); border: 1px solid #222; display: flex; flex-direction: column; overflow: hidden; }
+        .panel-head { 
+            padding: 10px 15px; background: #0e0e0e; border-bottom: 1px solid #222; 
+            font-family: var(--font-head); font-size: 0.7rem; color: #666; letter-spacing: 1px;
+            display: flex; justify-content: space-between;
+        }
+        .panel-body { padding: 15px; overflow-y: auto; flex: 1; }
+
+        /* LEFT CONTROLS */
+        .slider-row { margin-bottom: 20px; }
+        .slider-head { display: flex; justify-content: space-between; font-family: var(--font-code); font-size: 0.8rem; color: var(--neon-cyan); margin-bottom: 5px; }
+        input[type=range] { width: 100%; -webkit-appearance: none; height: 3px; background: #333; outline: none; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; background: var(--neon-cyan); border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px var(--neon-cyan); }
+
+        /* RIGHT PANEL - TABS & CODE */
+        .tab-bar { display: flex; border-bottom: 1px solid #222; }
+        .tab-btn { flex: 1; background: #050505; color: #666; border: none; padding: 12px; font-family: var(--font-head); font-size: 0.7rem; cursor: pointer; transition: 0.2s; }
+        .tab-btn.active { background: #111; color: var(--neon-cyan); border-bottom: 2px solid var(--neon-cyan); }
+        .tab-content { display: none; height: 100%; }
+        .tab-content.active { display: block; }
+
+        /* CODE EDITOR STYLE */
+        #code-viewer {
+            width: 100%; height: 100%;
+            background: var(--bg-code);
+            color: #a9b7c6;
+            font-family: var(--font-code);
+            font-size: 11px;
+            line-height: 1.4;
+            overflow: auto;
+            white-space: pre;
+            padding: 10px;
+            border-left: 3px solid #333;
+        }
+
+        /* Syntax Highlighting Classes (Applied via JS) */
+        .hl-keyword { color: #cc7832; font-weight: bold; } /* orange */
+        .hl-type { color: #a9b7c6; font-weight: bold; } /* light grey */
+        .hl-def { color: #bbb529; } /* yellow */
+        .hl-num { color: #6897bb; } /* blue */
+        .hl-comment { color: #808080; font-style: italic; } /* grey */
+        .hl-string { color: #6a8759; } /* green */
+        .hl-func { color: #ffc66d; } /* gold */
+
+        /* SIMULATION */
+        #viewport {
+            grid-column: 2 / 3; grid-row: 2 / 3;
+            background: #000; position: relative; overflow: hidden;
+            border: 1px solid #222;
+        }
+        canvas { width: 100%; height: 100%; }
+        .hud { position: absolute; top: 15px; left: 15px; font-family: var(--font-code); color: var(--neon-cyan); font-size: 11px; pointer-events: none; line-height: 1.5; }
+
+        /* LOGS */
+        #logs {
+            grid-column: 2 / 3; grid-row: 3 / 4;
+            background: #000; border-top: 1px solid var(--neon-cyan);
+            padding: 10px; font-family: var(--font-code); font-size: 12px;
+            overflow-y: hidden; display: flex; flex-direction: column-reverse;
+        }
+        .log-entry { margin-top: 2px; }
+        .log-warn { color: var(--neon-gold); }
+        .log-crit { color: var(--neon-red); }
+        .log-god { color: var(--neon-gold); text-shadow: 0 0 5px var(--neon-gold); }
+
+        /* SPEC GRID */
+        .spec-grid { display: grid; grid-template-columns: 1.5fr 2fr; gap:12px; font-family:var(--font-code); font-size:0.8rem; }
+        .spec-label { color: #666; letter-spacing: 1px; }
+        .spec-val { color: #ccc; text-align: right; border-bottom: 1px dashed #222; padding-bottom: 2px; }
+        .section-title { grid-column: 1 / -1; color: var(--neon-cyan); font-family: var(--font-head); font-size: 0.8rem; margin-top: 15px; margin-bottom: 5px; border-left: 2px solid var(--neon-cyan); padding-left: 10px; }
+
+        /* GOD MODE */
+        body.god-mode { --neon-cyan: #ffd700; }
+        body.god-mode input[type=range]::-webkit-slider-thumb { box-shadow: 0 0 15px #ffd700; }
+        
+        @media (max-width: 1200px) {
+            #interface { display: flex; flex-direction: column; overflow-y: auto; height: auto; }
+            #viewport { height: 400px; }
+            #logs { height: 150px; }
+            .login-box { width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LAYER 1: BOOT -->
+    <div id="boot-layer">
+        <div id="boot-console"></div>
+    </div>
+
+    <!-- LAYER 2: LOCK -->
+    <div id="lock-layer" style="display:none;">
+        <div class="login-box">
+            <h1 style="font-family:var(--font-head); color:#fff;">V-STORM <span style="color:var(--neon-cyan)">MK IV</span></h1>
+            <div style="font-family:var(--font-code); font-size:0.8rem; color:#666; margin-bottom:20px;">KERNEL SOURCE ACCESS RESTRICTED</div>
+            <input type="password" id="pass" class="login-input" placeholder="CODE">
+            <div id="err" style="color:var(--neon-red); font-size:0.8rem; height:20px; opacity:0;">ACCESS DENIED</div>
+            <button class="login-btn" onclick="System.login()">DECRYPT CORE</button>
+        </div>
+    </div>
+
+    <!-- LAYER 3: UI -->
+    <div id="interface">
+        <header>
+            <div class="brand">V-STORM <span>MK IV</span></div>
+            <div style="font-family:var(--font-code); font-size:0.7rem; color:#666;">
+                MEM: 24LC256 // CPU: STM32F103 // STATUS: <span style="color:var(--neon-cyan)">CONNECTED</span>
+            </div>
+        </header>
+
+        <!-- LEFT PANEL -->
+        <aside class="panel" style="grid-column: 1/2; grid-row: 2/4;">
+            <div class="panel-head"><span>TELEMETRY & CONTROL</span><span>[R/W]</span></div>
+            <div class="panel-body">
+                <div class="slider-row">
+                    <div class="slider-head"><span>VELOCITY</span><span id="v-vel">4.0</span></div>
+                    <input type="range" id="i-vel" min="0" max="10" step="0.1" value="4.0">
+                </div>
+                
+                <div class="slider-row" style="margin-bottom: 30px;">
+                    <div class="slider-head"><span style="color:var(--neon-green)">SENSOR ARRAY</span><span id="v-sens">5</span></div>
+                    <input type="range" id="i-sens" min="1" max="16" step="1" value="5">
+                </div>
+
+                <div style="border-top:1px dashed #333; margin:20px 0; padding-top:10px; color:#fff; font-family:var(--font-head); font-size:0.8rem;">PID CONTROLLER</div>
+                <div class="slider-row">
+                    <div class="slider-head"><span>Kp (PROP)</span><span id="v-kp">0.8</span></div>
+                    <input type="range" id="i-kp" min="0" max="2" step="0.01" value="0.8">
+                </div>
+                <div class="slider-row">
+                    <div class="slider-head"><span>Ki (INTEG)</span><span id="v-ki">0.0</span></div>
+                    <input type="range" id="i-ki" min="0" max="0.1" step="0.001" value="0.0">
+                </div>
+                <div class="slider-row">
+                    <div class="slider-head"><span>Kd (DERIV)</span><span id="v-kd">12.0</span></div>
+                    <input type="range" id="i-kd" min="0" max="50" step="0.5" value="12.0">
+                </div>
+                <div style="margin-top:auto; background:#111; padding:10px; font-size:0.7rem; color:#555;">
+                    <div style="color:var(--neon-cyan)">INFO:</div>
+                    Manual tuning active. Press X to engage Ghost Protocol if authorized.
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER -->
+        <section id="viewport">
+            <div class="hud">
+                <div>PHYSICS: <span style="color:#fff">ACTIVE</span></div>
+                <div>RENDER: <span style="color:#fff">CANVAS 2D</span></div>
+                <div>PID_OUT: <span id="pid-out" style="color:var(--neon-green)">0.00</span></div>
+                <div style="margin-top:5px;">MODE: <span id="mode-txt">STANDARD</span></div>
+            </div>
+            <canvas id="sim"></canvas>
+        </section>
+
+        <!-- LOGS -->
+        <div id="logs">
+            <div class="log-entry">> KERNEL LOADED SUCCESSFULLY.</div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <aside class="panel" style="grid-column: 3/4; grid-row: 2/4;">
+            <div class="panel-head"><span>SYSTEM KERNEL</span><span>[READ ONLY]</span></div>
+            <div class="tab-bar">
+                <button class="tab-btn active" onclick="Tabs.sw('code', this)">SOURCE CODE</button>
+                <button class="tab-btn" onclick="Tabs.sw('specs', this)">HARDWARE MAP</button>
+            </div>
+            
+            <div id="tab-code" class="panel-body tab-content active" style="padding:0;">
+                <div id="code-viewer"></div>
+            </div>
+
+            <div id="tab-specs" class="panel-body tab-content">
+                <div class="spec-grid">
+                    <div class="section-title">CORE PROCESSING</div>
+                    <div class="spec-label">MCU</div><div class="spec-val">STM32F103C8T6 (BluePill)</div>
+                    <div class="spec-label">Architecture</div><div class="spec-val">ARM Cortex-M3 32-bit</div>
+                    <div class="spec-label">Clock Speed</div><div class="spec-val">72 MHz</div>
+                    <div class="spec-label">Flash Mem</div><div class="spec-val">128 KB</div>
+                    
+                    <div class="section-title">POWER & DRIVE</div>
+                    <div class="spec-label">Motor Driver</div><div class="spec-val">BTS7960 High Power (43A)</div>
+                    <div class="spec-label">Logic Volt</div><div class="spec-val">5V (via LM2596S Buck)</div>
+                    <div class="spec-label">Main Power</div><div class="spec-val">3S LiPo 2200mAh (12.6V)</div>
+                    <div class="spec-label">Motors</div><div class="spec-val">JGA25-370 DC 12V 1000RPM</div>
+                    
+                    <div class="section-title">SENSORS & I/O</div>
+                    <div class="spec-label">Line Array</div><div class="spec-val">Custom 14-CH Photodiode</div>
+                    <div class="spec-label">IMU</div><div class="spec-val">MPU6050 (Gyro/Accel)</div>
+                    <div class="spec-label">Display</div><div class="spec-val">0.96" OLED I2C (SSD1306)</div>
+                    <div class="spec-label">EEPROM</div><div class="spec-val">AT24C256 (I2C)</div>
+                    
+                    <div class="section-title">CHASSIS</div>
+                    <div class="spec-label">Material</div><div class="spec-val">FR4 PCB Mainframe</div>
+                    <div class="spec-label">Tyres</div><div class="spec-val">Silicone High-Grip 42mm</div>
+                    <div class="spec-label">Weight</div><div class="spec-val">480g (Race Ready)</div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- JAVASCRIPT -->
+    <script>
+        // --- 1. THE COMPLETE KERNEL SOURCE (AS REQUESTED) ---
+        // Stored in a raw string to be parsed and highlighted
+        const RAW_CODE = `#include <Wire.h>
+#include <U8x8lib.h>
+#include <extEEPROM.h>
+#include <Servo.h>
+
+U8X8_SSD1306_128X64_NONAME_HW_I2C lcd(U8X8_PIN_NONE);
+extEEPROM EE(kbits_256, 1, 64);
+Servo servoL, servoR;
+
+#define MAXPLAN 4
+
+struct extEE {
+  int8_t ACTION[MAXPLAN][100];
+  int8_t SENSOR[MAXPLAN][100];
+  int8_t RSPEED[MAXPLAN][100];
+  int8_t LSPEED[MAXPLAN][100];
+  int8_t COUNTERMODE[MAXPLAN][100];
+  int16_t COUNTER[MAXPLAN][100];
+  int8_t VA[MAXPLAN][100];
+  int16_t COUNTA[MAXPLAN][100];
+  int8_t COUNTERAMODE[MAXPLAN][100];
+  int8_t VB[MAXPLAN][100];
+  int16_t COUNTB[MAXPLAN][100];
+  int8_t COUNTERBMODE[MAXPLAN][100];
+  int8_t pid[MAXPLAN][100];
+  int8_t FOLLOWMODE[MAXPLAN][100];
+  int8_t JUMP[MAXPLAN][100];
+  int8_t jumpP[MAXPLAN][100];
+  int8_t jumpI[MAXPLAN][100];
+  int8_t PLAN;
+  int8_t I;
+  int8_t STOP[MAXPLAN];
+  int8_t CP[10];
+  int8_t CPI;
+  int8_t Va[10];
+  uint8_t Ta[10];
+  uint16_t sensorRef[14];
+  uint8_t V;
+  int8_t PID;
+  uint8_t kp[3], kd[3];
+  int8_t Vmin, Vmax;
+  uint8_t Ts;
+  int8_t LINE;
+  int8_t sensitivity;
+  uint8_t SV1[2], SV2[2];
+  int16_t Dly;
+} ee;
+
+void eeRead() {
+  byte *p = (byte*)(void*)&ee;
+  EE.read(0, p, sizeof(ee));
+}
+
+void eeWrite() {
+  byte *p = (byte*)(void*)&ee;
+  EE.write(0, p, sizeof(ee));
+}
+
+//Button
+#define OK digitalRead(PB13)
+#define UP digitalRead(PB15)
+#define DOWN digitalRead(PB14)
+#define BACK digitalRead(PC13)
+#define PLUS digitalRead(PC15)
+#define MIN digitalRead(PC14)
+
+//Motor Driver
+//HardwareTimer timer(1);
+#define pwmL PB6
+#define pwmR PB7
+#define dirL PB5
+#define dirR PB8
+//int16_t speedL = 0, speedR = 0;
+int16_t error = 0, lastError = 0;
+uint32_t lastTime = 0;
+
+//Servo
+//#define servoR 5
+//#define servoL 4
+
+//Motor Encoder
+int8_t last_en1L, last_en1R;
+volatile int32_t rPos;
+volatile int32_t lPos;
+#define RPOS rPos/5
+#define LPOS lPos/5
+
+//Sensor
+#define led_ON digitalWrite(led, 1)
+#define led_OFF digitalWrite(led, 0)
+#define led PA0
+#define sensorL PA5
+#define sensorR PA4
+#define A PA1
+#define B PA2
+#define C PA3
+//uint8_t pinSensor[3] = {PA5, PA4, PB0};
+uint16_t arraySensor[14], adcSensor[3];
+int8_t sensor_logic = 0;
+uint16_t bitSensor = 0;
+uint16_t sensor1 = 0, sensor2 = 0;
+
+//Battery Indicator
+#define batt PB0
+
+//Navigation Mode
+#define BLK 0
+#define WHT 1
+#define RGT 2
+#define LFT 3
+#define FWD 4
+#define BWD 5
+#define PICK 6
+#define DROP 7
+#define BLOW 8
+
+#define NONE 0
+#define DIRECT 1
+#define EQ 2
+#define OR 3
+#define XOR 4
+
+#define TIMER 0
+#define ENCODERR 1
+#define ENCODERL 2
+
+#define FLC 0
+#define FLR 1
+#define FLL 2
+
+#define off 0
+#define on 1
+int8_t line;
+//=================
+
+uint8_t bar[8][8] PROGMEM = {{0, 128, 128, 128, 128, 128, 128, 0}, {0, 192, 192, 192, 192, 192, 192, 0},
+  {0, 224, 224, 224, 224, 224, 224, 0}, {0, 240, 240, 240, 240, 240, 240, 0},
+  {0, 248, 248, 248, 248, 248, 248, 0}, {0, 252, 252, 252, 252, 252, 252, 0},
+  {0, 254, 254, 254, 254, 254, 254, 0}, {0, 255, 255, 255, 255, 255, 255, 0}
+};
+uint8_t bat[6][8] PROGMEM = {{254, 130, 131, 131, 131, 131, 130, 254}, {254, 194, 195, 195, 195, 195, 194, 254},
+  {254, 226, 227, 227, 227, 227, 226, 254}, {254, 242, 243, 243, 243, 243, 242, 254},
+  {254, 250, 251, 251, 251, 251, 250, 254}, {254, 254, 255, 255, 255, 255, 254, 254}
+};
+uint8_t checked[8] PROGMEM = {255, 129, 189, 189, 189, 189, 129, 255};
+uint8_t uncheck[8] PROGMEM = {255, 129, 129, 129, 129, 129, 129, 255};
+uint8_t savedata[8] PROGMEM = {31, 123, 115, 96, 96, 115, 123, 31};
+uint8_t zzzz[8] PROGMEM = {0, 0, 0, 0, 0, 0, 0, 255};
+uint8_t zzzzz[8] PROGMEM = {6, 6, 6, 6, 6, 6, 6, 6};
+char buff[16];
+int8_t idx = 4;
+
+void setup() {
+  analogReadResolution(12);
+  initEncoder();
+
+  initMotor();
+  setMotor(0, 0);
+
+  initButton();
+
+  pinMode(led, OUTPUT);
+  led_ON;
+
+  initSensor();
+  switchSensor(0);
+
+  Wire.setSDA(PB11);
+  Wire.setSCL(PB10);
+  lcd.begin();
+  lcd.setPowerSave(0);
+  lcd.setFlipMode(1);
+  lcd.setFont(u8x8_font_chroma48medium8_r);
+
+  rPos = 0;
+  lPos = 0;
+  EE.begin(EE.twiClock400kHz);
+  eeRead();
+  if (!OK) {
+    if (!BACK) {
+      for (int8_t i = 0; i < MAXPLAN; i++) {
+        for (int8_t j = 0; j < 100; j++) {
+          ee.ACTION[i][j] = 0;
+          ee.SENSOR[i][j] = 0;
+          ee.RSPEED[i][j] = 0;
+          ee.LSPEED[i][j] = 0;
+          ee.COUNTERMODE[i][j] = TIMER;
+          ee.COUNTER[i][j] = 0;
+          ee.VA[i][j] = 50;
+          ee.COUNTA[i][j] = 0;
+          ee.COUNTERAMODE[i][j] = TIMER;
+          ee.VB[i][j] = 50;
+          ee.COUNTB[i][j] = 0;
+          ee.COUNTERBMODE[i][j] = TIMER;
+          ee.pid[i][j] = 2;
+          ee.FOLLOWMODE[i][j] = FLC;
+          ee.JUMP[i][j] = off;
+          ee.jumpP[i][j] = 0;
+          ee.jumpI[i][j] = 0;
+          ee.STOP[i] = 99;
+        }
+      }
+      for (int8_t i = 0; i < 10; i++) {
+        ee.CP[i] = 0;
+        ee.Va[i] = 0;
+        ee.Ta[i] = 0;
+      }
+      //      ee.kp[] = {10, 13, 20};
+      //      ee.kd[] = {20, 25, 50};
+      ee.kp[0] = 10;
+      ee.kp[1] = 13;
+      ee.kp[2] = 20;
+      ee.kd[0] = 20;
+      ee.kd[1] = 25;
+      ee.kd[2] = 50;
+      ee.PID = 2;
+      ee.V = 40;
+      ee.Vmin = -70, ee.Vmax = 100;
+      ee.Ts = 5;
+      ee.PLAN = 0;
+      ee.I = 0;
+      ee.CPI = 0;
+      ee.LINE = BLK;
+      ee.sensitivity = 0;
+      ee.SV1[0] = 90;
+      ee.SV2[0] = 90;
+      ee.SV1[1] = 90;
+      ee.SV2[1] = 90;
+      ee.Dly = 500;
+      lcd.draw1x2String(0, 2, " FORMATTING...  ");
+      eeWrite();
+      eeRead();
+      lcd.clear();
+    }
+  }
+  servoR.attach(PA6);
+  servoL.attach(PA7);
+  servoR.write(ee.SV1[0]);
+  servoL.write(ee.SV2[0]);
+  lcd.clear();
+}
+
+void loop() {
+  if (!OK) {
+    switch (7);
+    menu();
+    choose(0);
+    led_ON;
+    idx = 4;
+  }
+
+  if (!BACK) {
+    led_OFF;
+    lcd.clear();
+    while (!BACK) {
+      delay(100);
+    }
+    led_ON;
+    lastError = 0;
+    lastTime = 0;
+    line = ee.LINE;
+    int8_t plan = ee.PLAN;
+    int8_t x = ee.CP[ee.CPI];
+    int8_t berhenti = off;
+    uint32_t count_now, stop_time;
+    uint32_t start_time = millis();
+    if (ee.Ta[ee.CPI] > 0) {
+      count_now = millis();
+      while (millis() - count_now < (ee.Ta[ee.CPI] * 50)) {
+        flc(ee.Va[ee.CPI], ee.PID);
+      }
+    }
+    int8_t get_index = 0;
+    uint16_t sensor_1 = 0, sensor_2 = 0;
+    while (1) {
+      get_index = 0;
+      sensor_1 = 0, sensor_2 = 0;
+      sensor_list(plan, x);
+      switch (sensor_logic) {
+        case NONE:
+          flc(ee.V, ee.PID);
+          get_index = 0;
+          break;
+        case DIRECT:
+          if (ee.I == 0) {
+            flc(ee.V, ee.PID);
+          }
+          get_index = 1;
+          break;
+        case EQ:
+          flc(ee.V, ee.PID);
+          bitSensor = readSensor();
+          if (bitSensor == sensor1) {
+            get_index = 1;
+          }
+          //          else {
+          //            flc(ee.V, ee.PID);
+          //          }
+          break;
+        case OR:
+          flc(ee.V, ee.PID);
+          bitSensor = readSensor();
+          sensor_1 = bitSensor & sensor1;
+          if (sensor_1 > 0) {
+            get_index = 1;
+          }
+          //          else {
+          //            flc(ee.V, ee.PID);
+          //          }
+          break;
+        case XOR:
+          flc(ee.V, ee.PID);
+          bitSensor = readSensor();
+          sensor_1 = bitSensor & sensor1;
+          sensor_2 = bitSensor & sensor2;
+          if (sensor_1 > 0 && sensor_2 > 0) {
+            get_index = 1;
+          }
+          //          else {
+          //            flc(ee.V, ee.PID);
+          //          }
+          break;
+      }
+
+      if (get_index == 1) {
+        setMotor(0, 0);
+        led_OFF;
+        int16_t VL = map(ee.LSPEED[plan][x], -100, 100, -255, 255);
+        int16_t VR = map(ee.RSPEED[plan][x], -100, 100, -255, 255);
+        setMotor(VL, VR);
+        switch (ee.ACTION[plan][x]) {
+          case PICK: servoL.write(ee.SV2[0]); delay(ee.Dly); servoR.write(ee.SV1[0]); break;
+          case DROP: servoR.write(ee.SV1[1]); delay(ee.Dly); servoL.write(ee.SV2[1]); break;
+        }
+        switch (ee.COUNTERMODE[plan][x]) {
+          case TIMER:
+            count_now = millis();
+            while (millis() - count_now < ee.COUNTER[plan][x]) {}
+            break;
+          case ENCODERR:
+            rPos = 0;
+            lPos = 0;
+            while (RPOS < ee.COUNTER[plan][x]) {}
+            break;
+          case ENCODERL:
+            rPos = 0;
+            lPos = 0;
+            while (LPOS < ee.COUNTER[plan][x]) {}
+            break;
+        }
+        setMotor(0, 0);
+        lastError = 0;
+
+        if (ee.ACTION[plan][x] < 2) {   //Ubah warna garis, jika ACTION: BLK atau WHT
+          line = ee.ACTION[plan][x];
+        }
+
+        if (ee.COUNTA[plan][x] > 0) {
+          led_ON;
+          //bitSensor = 0;
+          bitSensor = readSensor();
+          //          switch (line) {
+          //            case BLK: bitSensor = bitSensor; break;
+          //            case WHT: bitSensor = ~bitSensor; break;
+          //          }
+          if (bitSensor == 0b00000000000000) {
+            while (1) {
+              setMotor(VL / 8, VR / 8);
+              bitSensor = readSensor();
+              //              switch (line) {
+              //                case BLK: bitSensor = bitSensor; break;
+              //                case WHT: bitSensor = ~bitSensor; break;
+              //              }
+              if (bitSensor != 0b00000000000000) {
+                break;
+              }
+            }
+          }
+
+          switch (ee.COUNTERAMODE[plan][x]) {
+            case TIMER:
+              count_now = millis();
+              if (ee.FOLLOWMODE[plan][x] == FLR) {
+                while (millis() - count_now < (ee.COUNTA[plan][x] * 50)) {
+                  flr(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              else if (ee.FOLLOWMODE[plan][x] == FLL) {
+                while (millis() - count_now < (ee.COUNTA[plan][x] * 50)) {
+                  fll(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              else {
+                while (millis() - count_now < (ee.COUNTA[plan][x] * 50)) {
+                  flc(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              break;
+            case ENCODERR:
+              rPos = 0;
+              lPos = 0;
+              if (ee.FOLLOWMODE[plan][x] == FLR) {
+                while (RPOS < ee.COUNTA[plan][x]) {
+                  flr(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              else if (ee.FOLLOWMODE[plan][x] == FLL) {
+                while (RPOS < ee.COUNTA[plan][x]) {
+                  fll(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              else {
+                while (RPOS < ee.COUNTA[plan][x]) {
+                  flc(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              break;
+            case ENCODERL:
+              rPos = 0;
+              lPos = 0;
+              if (ee.FOLLOWMODE[plan][x] == FLR) {
+                while (LPOS < ee.COUNTA[plan][x]) {
+                  flr(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              else if (ee.FOLLOWMODE[plan][x] == FLL) {
+                while (LPOS < ee.COUNTA[plan][x]) {
+                  fll(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              else {
+                while (LPOS < ee.COUNTA[plan][x]) {
+                  flc(ee.VA[plan][x], ee.pid[plan][x]);
+                  if (!BACK) break;
+                }
+              }
+              break;
+          }
+
+          if (ee.COUNTB[plan][x] > 0) {
+            switch (ee.COUNTERBMODE[plan][x]) {
+              case TIMER:
+                count_now = millis();
+                if (ee.FOLLOWMODE[plan][x] == FLR) {
+                  while (millis() - count_now < (ee.COUNTB[plan][x] * 50)) {
+                    flr(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                else if (ee.FOLLOWMODE[plan][x] == FLL) {
+                  while (millis() - count_now < (ee.COUNTB[plan][x] * 50)) {
+                    fll(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                else {
+                  while (millis() - count_now < (ee.COUNTB[plan][x] * 50)) {
+                    flc(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                break;
+              case ENCODERR:
+                rPos = 0;
+                lPos = 0;
+                if (ee.FOLLOWMODE[plan][x] == FLR) {
+                  while (RPOS < ee.COUNTB[plan][x]) {
+                    flr(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                else if (ee.FOLLOWMODE[plan][x] == FLL) {
+                  while (RPOS < ee.COUNTB[plan][x]) {
+                    fll(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                else {
+                  while (RPOS < ee.COUNTB[plan][x]) {
+                    flc(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                break;
+              case ENCODERL:
+                rPos = 0;
+                lPos = 0;
+                if (ee.FOLLOWMODE[plan][x] == FLR) {
+                  while (LPOS < ee.COUNTB[plan][x]) {
+                    flr(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                else if (ee.FOLLOWMODE[plan][x] == FLL) {
+                  while (LPOS < ee.COUNTB[plan][x]) {
+                    fll(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                else {
+                  while (LPOS < ee.COUNTB[plan][x]) {
+                    flc(ee.VB[plan][x], ee.pid[plan][x]);
+                    if (!BACK) break;
+                  }
+                }
+                break;
+            }
+          }
+        }
+
+        if (ee.JUMP[plan][x] == on) {           //pindah plan & index
+          int8_t PNOW = plan;
+          int8_t INOW = x;
+          plan = ee.jumpP[PNOW][INOW];
+          x = ee.jumpI[PNOW][INOW];
+        }
+        else if (ee.STOP[plan] == x || x == 99 || !BACK) {          //berhenti
+          setMotor(0, 0);
+          led_OFF;
+          break;
+        }
+        else if (ee.JUMP[plan][x] == off) {     //plan sekarang & index selanjutnya
+          x++;
+        }
+      }
+      //      else {
+      //        flc(ee.V, ee.PID);
+      //      }
+      if (!BACK) break;
+    }
+    setMotor(0, 0);
+    led_OFF;
+    stop_time = millis();
+    uint32_t lap = (stop_time - start_time) / 10;
+    float lap_f = float(lap) / 100.0;
+    choose(1); lcd.drawString(12, 7, "Home"); choose(0);
+    lcd.drawString(0, 3, "Time: ");
+    lcd.setCursor(6, 3); lcd.print(lap_f);
+    lcd.drawString(12, 3, " sec");
+    eeWrite();
+    led_DIM();
+    //uint32_t prigroup = SCB_BASE->AIRCR & SCB_AIRCR_PRIGROUP;
+    //SCB_BASE->AIRCR = SCB_AIRCR_VECTKEY | prigroup;
+    //nvic_sys_reset();
+  }
+  standby();
+}
+
+void choose(uint8_t inverse) {
+  lcd.setInverseFont(inverse);
+}
+
+void flc(uint16_t SPEED, int8_t pd) {
+  led_ON;
+  bitSensor = readSensor();
+
+  uint32_t NOW = millis();
+  uint32_t interval = NOW - lastTime;
+  if (interval >= ee.Ts) {
+    int8_t errorSensor[14] = { -26, -22, -18, -14, -10, -5, -1, 1, 5, 10, 14, 18, 22, 26};
+    int8_t onSensor[14] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    int8_t sumOnSensor = 0;
+    for (int8_t i = 0; i < 14; i++) {
+      onSensor[i] = bitRead(bitSensor, i);
+      sumOnSensor += onSensor[i];
+      errorSensor[i] = errorSensor[i] * onSensor[i];
+      error += errorSensor[i];
+    }
+    error = error / sumOnSensor;
+
+    int16_t rateError = error - lastError;
+    lastError = error;
+
+    int16_t moveVal = int((error * ee.kp[pd]) + (rateError * ee.kd[pd]));
+    SPEED = map(SPEED, 0, 100, 0, 255);
+    int16_t moveLeft = SPEED - moveVal;
+    int16_t moveRight = SPEED + moveVal;
+
+    int16_t VMAX = map(ee.Vmax, -100, 100, -255, 255);
+    int16_t VMIN = map(ee.Vmin, -100, 100, -255, 255);
+
+    moveLeft = constrain(moveLeft, VMIN, VMAX);
+    moveRight = constrain(moveRight, VMIN, VMAX);
+    setMotor(moveLeft, moveRight);
+    lastTime = NOW;
+  }
+}
+
+void flr(uint16_t SPEED, int8_t pd) {
+  led_ON;
+  bitSensor = readSensor();
+  uint32_t NOW = millis();
+  uint32_t interval = NOW - lastTime;
+  if (interval >= ee.Ts) {
+    int8_t errorSensor[14] = { -46, -42, -38, -34, -30, -26, -22, -18, -14, -10, -5, -1, 1, 5};
+    int8_t onSensor[14] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    int8_t sumOnSensor = 0;
+    for (int8_t i = 0; i < 14; i++) {
+      onSensor[i] = bitRead(bitSensor, i);
+      sumOnSensor += onSensor[i];
+      errorSensor[i] = errorSensor[i] * onSensor[i];
+      error += errorSensor[i];
+    }
+    error = error / sumOnSensor;
+
+    int16_t rateError = error - lastError;
+    lastError = error;
+
+    int16_t moveVal = int((error * ee.kp[pd]) + (rateError * ee.kd[pd]));
+    SPEED = map(SPEED, 0, 100, 0, 255);
+    int16_t moveLeft = SPEED - moveVal;
+    int16_t moveRight = SPEED + moveVal;
+
+    int16_t VMAX = map(ee.Vmax, -100, 100, -255, 255);
+    int16_t VMIN = map(ee.Vmin, -100, 100, -255, 255);
+
+    moveLeft = constrain(moveLeft, VMIN, VMAX);
+    moveRight = constrain(moveRight, VMIN, VMAX);
+    setMotor(moveLeft, moveRight);
+    lastTime = NOW;
+  }
+}
+
+void fll(uint16_t SPEED, int8_t pd) {
+  led_ON;
+  bitSensor = readSensor();
+
+  uint32_t NOW = millis();
+  uint32_t interval = NOW - lastTime;
+  if (interval >= ee.Ts) {
+    int8_t errorSensor[14] = { -5, -1, 1, 5, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46};
+    int8_t onSensor[14] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    int8_t sumOnSensor = 0;
+    for (int8_t i = 0; i < 14; i++) {
+      onSensor[i] = bitRead(bitSensor, i);
+      sumOnSensor += onSensor[i];
+      errorSensor[i] = errorSensor[i] * onSensor[i];
+      error += errorSensor[i];
+    }
+    error = error / sumOnSensor;
+    int16_t rateError = error - lastError;
+    lastError = error;
+
+    int16_t moveVal = int((error * ee.kp[pd]) + (rateError * ee.kd[pd]));
+    SPEED = map(SPEED, 0, 100, 0, 255);
+    int16_t moveLeft = SPEED - moveVal;
+    int16_t moveRight = SPEED + moveVal;
+
+    int16_t VMAX = map(ee.Vmax, -100, 100, -255, 255);
+    int16_t VMIN = map(ee.Vmin, -100, 100, -255, 255);
+
+    moveLeft = constrain(moveLeft, VMIN, VMAX);
+    moveRight = constrain(moveRight, VMIN, VMAX);
+    setMotor(moveLeft, moveRight);
+    lastTime = NOW;
+  }
+}
+
+void sensor_list(int8_t plan, int8_t x) {
+  switch (ee.SENSOR[plan][x]) {
+    case 0: sensor_logic = NONE; break;
+
+    case 1: sensor_logic = DIRECT; break;
+
+    case 2: sensor1 = 0b00000000000000; sensor_logic = EQ; break;
+    case 3: sensor1 = 0b11111111111111; sensor_logic = EQ; break;
+
+    case 4: sensor1 = 0b00000000000001; sensor_logic = OR; break;
+    case 5: sensor1 = 0b00000000000011; sensor_logic = OR; break;
+    case 6: sensor1 = 0b00000000000111; sensor_logic = OR; break;
+    case 7: sensor1 = 0b00000000001111; sensor_logic = OR; break;
+    case 8: sensor1 = 0b10000000000000; sensor_logic = OR; break;
+    case 9: sensor1 = 0b11000000000000; sensor_logic = OR; break;
+    case 10: sensor1 = 0b11100000000000; sensor_logic = OR; break;
+    case 11: sensor1 = 0b11110000000000; sensor_logic = OR; break;
+    case 12: sensor1 = 0b11111111111111; sensor_logic = OR; break;
+
+    case 13: sensor1 = 0b00000111100000; sensor2 = 0b00000000000001; sensor_logic = XOR; break;
+    case 14: sensor1 = 0b00000111100000; sensor2 = 0b00000000000011; sensor_logic = XOR; break;
+    case 15: sensor1 = 0b00000111100000; sensor2 = 0b00000000000111; sensor_logic = XOR; break;
+    case 16: sensor1 = 0b00000111100000; sensor2 = 0b00000000001111; sensor_logic = XOR; break;
+    case 17: sensor1 = 0b00000111100000; sensor2 = 0b10000000000000; sensor_logic = XOR; break;
+    case 18: sensor1 = 0b00000111100000; sensor2 = 0b11000000000000; sensor_logic = XOR; break;
+    case 19: sensor1 = 0b00000111100000; sensor2 = 0b11100000000000; sensor_logic = XOR; break;
+    case 20: sensor1 = 0b00000111100000; sensor2 = 0b11110000000000; sensor_logic = XOR; break;
+    case 21: sensor1 = 0b10000000000000; sensor2 = 0b00000000000001; sensor_logic = XOR; break;
+    case 22: sensor1 = 0b11000000000000; sensor2 = 0b00000000000011; sensor_logic = XOR; break;
+    case 23: sensor1 = 0b11100000000000; sensor2 = 0b00000000000111; sensor_logic = XOR; break;
+    case 24: sensor1 = 0b11110000000000; sensor2 = 0b00000000001111; sensor_logic = XOR; break;
+    case 25: sensor1 = 0b11111000000000; sensor2 = 0b00000000011111; sensor_logic = XOR; break;
+    case 26: sensor1 = 0b11111100000000; sensor2 = 0b00000000111111; sensor_logic = XOR; break;
+  }
+}`;
+
+        // --- SYSTEM CONTROLLER ---
+        const System = {
+            login: () => {
+                const pass = document.getElementById('pass').value.toUpperCase();
+                if(pass === 'VSTORM' || pass === 'ADMIN') {
+                    document.getElementById('lock-layer').style.opacity=0;
+                    setTimeout(()=>{
+                        document.getElementById('lock-layer').style.display='none';
+                        document.getElementById('interface').style.opacity=1;
+                        document.getElementById('interface').style.pointerEvents='all';
+                        Simulation.start();
+                        Logger.add("KERNEL DECRYPTED. ACCESS GRANTED.", 'log-god');
+                    }, 500);
+                } else {
+                    document.getElementById('err').style.opacity=1;
+                }
+            },
+            boot: () => {
+                const lines = [
+                    "BOOTLOADER V4.1...",
+                    "LOADING FILE SYSTEM...",
+                    "MOUNTING DRIVERS: EXT_EEPROM, OLED_I2C...",
+                    "CHECKING INTEGRITY: 100%",
+                    "INITIATING SECURE CONNECTION..."
+                ];
+                let delay = 0;
+                lines.forEach(l => {
+                    setTimeout(() => {
+                        const d = document.createElement('div');
+                        d.className = 'boot-txt';
+                        d.innerText = "> " + l;
+                        document.getElementById('boot-console').appendChild(d);
+                    }, delay);
+                    delay += 300;
+                });
+                setTimeout(() => {
+                    document.getElementById('boot-layer').style.display='none';
+                    document.getElementById('lock-layer').style.display='flex';
+                    CodeViewer.render(); // Render code while hidden
+                }, delay + 800);
+            }
+        };
+
+        // --- TABS ---
+        const Tabs = {
+            sw: (id, btn) => {
+                document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById('tab-'+id).classList.add('active');
+            }
+        };
+
+        // --- CODE HIGHLIGHTER ---
+        const CodeViewer = {
+            render: () => {
+                const viewer = document.getElementById('code-viewer');
+                let html = RAW_CODE
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/#include/g, '<span class="hl-def">#include</span>')
+                    .replace(/#define/g, '<span class="hl-def">#define</span>')
+                    .replace(/\b(void|int|float|double|char|struct|long|unsigned|uint8_t|int8_t|uint16_t|int16_t|uint32_t|int32_t|bool|byte|volatile)\b/g, '<span class="hl-type">$1</span>')
+                    .replace(/\b(if|else|while|for|switch|case|break|return|struct)\b/g, '<span class="hl-keyword">$1</span>')
+                    .replace(/\/\/.*/g, '<span class="hl-comment">$&</span>')
+                    .replace(/\b\d+\b/g, '<span class="hl-num">$&</span>');
+                
+                // Add Line Numbers
+                const lines = html.split('\n');
+                let finalHtml = "";
+                lines.forEach((l, i) => {
+                    finalHtml += `<div style="display:flex;"><span style="width:30px; color:#444; text-align:right; margin-right:10px; user-select:none;">${i+1}</span><span>${l}</span></div>`;
+                });
+                viewer.innerHTML = finalHtml;
+            }
+        };
+
+        // --- SIMULATION (VISUALS) ---
+        const Simulation = {
+            cvs: document.getElementById('sim'),
+            ctx: null, w:0, h:0,
+            bot: { y:0, ang:0 }, off:0,
+            sensorCount: 5,
+            
+            // PID Memory
+            lastError: 0,
+            integral: 0,
+            
+            start: () => {
+                Simulation.ctx = Simulation.cvs.getContext('2d');
+                Simulation.resize();
+                window.addEventListener('resize', Simulation.resize);
+                Simulation.bot.y = Simulation.h/2;
+                
+                // Bind Sliders
+                ['vel','kp','ki','kd'].forEach(k => {
+                    document.getElementById('i-'+k).addEventListener('input', e=>document.getElementById('v-'+k).innerText=e.target.value);
+                });
+
+                // Sensor Slider
+                document.getElementById('i-sens').addEventListener('input', e => {
+                    Simulation.sensorCount = parseInt(e.target.value);
+                    document.getElementById('v-sens').innerText = Simulation.sensorCount;
+                });
+
+                // Ghost Protocol
+                window.addEventListener('keydown', e => {
+                    if(e.key.toUpperCase() === 'X') Simulation.godMode();
+                });
+
+                Simulation.loop();
+            },
+
+            godMode: () => {
+                document.body.classList.add('god-mode');
+                document.getElementById('mode-txt').innerText = "GOD MODE [X]";
+                document.getElementById('mode-txt').style.color = "#ffd700";
+                
+                document.getElementById('i-vel').value = 8.5; document.getElementById('v-vel').innerText = "8.5";
+                document.getElementById('i-kp').value = 0.65; document.getElementById('v-kp').innerText = "0.65";
+                document.getElementById('i-ki').value = 0.005; document.getElementById('v-ki').innerText = "0.005";
+                document.getElementById('i-kd').value = 14; document.getElementById('v-kd').innerText = "14.0";
+                Logger.add("GHOST PROTOCOL ENGAGED.", 'log-god');
+            },
+
+            resize: () => {
+                Simulation.w = Simulation.cvs.parentElement.offsetWidth;
+                Simulation.h = Simulation.cvs.parentElement.offsetHeight;
+                Simulation.cvs.width = Simulation.w; Simulation.cvs.height = Simulation.h;
+                Simulation.bot.y = Simulation.h/2;
+            },
+
+            getLine: (x) => {
+                const t = (x + Simulation.off) * 0.005;
+                return (Simulation.h/2) + Math.sin(t)*80 + Math.sin(t*3)*30;
+            },
+
+            loop: () => {
+                const ctx = Simulation.ctx;
+                const isGod = document.body.classList.contains('god-mode');
+                
+                // Clear
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.fillRect(0,0,Simulation.w, Simulation.h);
+
+                // Track
+                ctx.lineWidth = 40; ctx.lineCap='round'; ctx.strokeStyle='#111';
+                ctx.beginPath();
+                for(let x=0; x<Simulation.w+20; x+=10) {
+                    let y = Simulation.getLine(x);
+                    if(x==0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+                }
+                ctx.stroke();
+
+                ctx.lineWidth = 2; ctx.strokeStyle = isGod ? '#ffd700' : '#00f3ff';
+                ctx.shadowBlur = 15; ctx.shadowColor = ctx.strokeStyle;
+                ctx.beginPath();
+                for(let x=0; x<Simulation.w+20; x+=10) {
+                    let y = Simulation.getLine(x);
+                    if(x==0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // --- PHYSICS UPDATE (IMPROVED PID) ---
+                const vel = parseFloat(document.getElementById('i-vel').value);
+                const Kp = parseFloat(document.getElementById('i-kp').value);
+                const Ki = parseFloat(document.getElementById('i-ki').value);
+                const Kd = parseFloat(document.getElementById('i-kd').value);
+
+                const botX = 150; 
+                const targetY = Simulation.getLine(botX); 
+                const err = targetY - Simulation.bot.y; // Error = Target - Current
+
+                // PID Calc
+                Simulation.integral += err;
+                const derivative = err - Simulation.lastError;
+                
+                // Tuning factors for the canvas simulation scale
+                const P = err * Kp * 0.1;
+                const I = Simulation.integral * Ki * 0.01;
+                const D = derivative * Kd * 0.1;
+                
+                const turn = P + I + D;
+                document.getElementById('pid-out').innerText = turn.toFixed(2); // HUD Update
+
+                Simulation.lastError = err;
+
+                // Apply physics
+                Simulation.bot.ang += turn * 0.005; // Torque -> Angular Accel/Vel
+                Simulation.bot.ang *= 0.92; // Damping/Friction
+
+                // Movement
+                const vy = Math.sin(Simulation.bot.ang) * vel * 1.5;
+                Simulation.bot.y += vy;
+                Simulation.off += vel * 2.0; // Forward speed
+
+                // Bot
+                ctx.save();
+                ctx.translate(150, Simulation.bot.y);
+                ctx.rotate(Simulation.bot.ang);
+                ctx.fillStyle = '#000'; ctx.strokeStyle = (Math.abs(err)>50 && !isGod) ? '#f00' : ctx.strokeStyle;
+                ctx.lineWidth = 2;
+                
+                // Dynamic Bot Body
+                const sensorWidth = (Simulation.sensorCount * 6) + 10;
+                
+                ctx.beginPath(); 
+                ctx.moveTo(20,0); 
+                ctx.lineTo(-20,20); 
+                ctx.lineTo(-25,10); 
+                ctx.lineTo(-25,-10); 
+                ctx.lineTo(-20,-20); 
+                ctx.fill(); 
+                ctx.stroke();
+
+                // Dynamic Sensors
+                const spacing = 6;
+                const startY = -((Simulation.sensorCount - 1) * spacing) / 2;
+                
+                ctx.fillStyle = '#222';
+                ctx.fillRect(15, startY - 4, 6, (Simulation.sensorCount * spacing) + 2); // Bar Backing
+
+                for(let i=0; i<Simulation.sensorCount; i++) {
+                    const sY = startY + (i * spacing);
+                    
+                    // Calculate Real World Sensor Y position
+                    // We need to rotate and translate this relative offset back to world space
+                    // BotX = 150, BotY = Simulation.bot.y, Angle = Simulation.bot.ang
+                    // Relative sensor pos: X=18 (tip of nose), Y=sY
+                    
+                    const rad = Simulation.bot.ang;
+                    const rX = 18; 
+                    const rY = sY;
+                    
+                    // Transform to World
+                    const wX = 150 + (rX * Math.cos(rad) - rY * Math.sin(rad));
+                    const wY = Simulation.bot.y + (rX * Math.sin(rad) + rY * Math.cos(rad));
+                    
+                    // Check track at this X
+                    const trackY = Simulation.getLine(wX);
+                    const dist = Math.abs(trackY - wY);
+                    
+                    // Draw LED
+                    if (dist < 8) {
+                        ctx.fillStyle = '#ff003c'; // Active (Red)
+                        ctx.shadowBlur = 5; ctx.shadowColor = '#ff003c';
+                    } else {
+                        ctx.fillStyle = '#333'; // Inactive
+                        ctx.shadowBlur = 0;
+                    }
+                    
+                    ctx.beginPath();
+                    ctx.arc(18, sY, 2, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0; // Reset
+                }
+
+                ctx.restore();
+
+                requestAnimationFrame(Simulation.loop);
+            }
+        };
+
+        const Logger = {
+            add: (msg, cls) => {
+                const d = document.createElement('div');
+                d.className = 'log-entry ' + (cls||'');
+                d.innerText = `[${new Date().toLocaleTimeString()}] ${msg}`;
+                document.getElementById('logs').prepend(d);
+            }
+        };
+
+        window.onload = System.boot;
+
+    </script>
+</body>
+</html>

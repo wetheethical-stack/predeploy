@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>V-STORM MK IV // ADVANCED OPS</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;800&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-deep: #050505;
+            --bg-panel: #0a0f12;
+            --c-cyan: #00f3ff;
+            --c-green: #00ff41;
+            --c-orange: #ff9d00;
+            --c-red: #ff2a2a;
+            --c-dim: #2a3b45;
+            --f-head: 'Rajdhani', sans-serif;
+            --f-mono: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background-color: var(--bg-deep);
+            color: var(--c-cyan);
+            font-family: var(--f-mono);
+            height: 100vh; width: 100vw;
+            overflow: hidden;
+            display: flex; flex-direction: column;
+            touch-action: none; /* Critical for multi-touch game controls */
+        }
+
+        /* CRT EFFECT */
+        body::before {
+            content: " "; display: block; position: absolute; top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 9999; background-size: 100% 2px, 3px 100%; pointer-events: none; opacity: 0.3;
+        }
+
+        /* BOOT SCREEN */
+        #boot-screen {
+            position: fixed; inset: 0; background: #000; z-index: 5000;
+            padding: 30px; font-size: 0.9rem; color: var(--c-green);
+            display: flex; flex-direction: column; justify-content: flex-end;
+            transition: opacity 0.5s;
+        }
+
+        /* MENU SCREEN */
+        #menu-screen {
+            position: fixed; inset: 0; background: var(--bg-deep); z-index: 4000;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 0.5s;
+        }
+        
+        .menu-title { font-family: var(--f-head); font-size: 3rem; color: #fff; margin-bottom: 40px; text-shadow: 0 0 20px var(--c-cyan); }
+        .card-container { display: flex; gap: 30px; flex-wrap: wrap; justify-content: center; }
+        
+        .mission-card {
+            width: 260px; height: 320px; border: 1px solid var(--c-dim); background: rgba(255,255,255,0.03);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; transition: 0.3s; position: relative; overflow: hidden;
+        }
+        .mission-card:hover { border-color: var(--c-cyan); background: rgba(0, 243, 255, 0.05); transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .mission-icon { font-size: 4rem; margin-bottom: 20px; }
+        .mission-name { font-family: var(--f-head); font-size: 1.5rem; color: #fff; margin-bottom: 10px; }
+        .mission-desc { font-size: 0.7rem; color: #888; text-align: center; padding: 0 20px; }
+
+        /* GAME INTERFACE */
+        #game-interface {
+            display: none; opacity: 0; transition: opacity 0.5s;
+            grid-template-columns: 280px 1fr 280px;
+            grid-template-rows: 60px 1fr 40px;
+            height: 100vh; width: 100vw;
+        }
+
+        header {
+            grid-column: 1 / -1; background: var(--bg-panel); border-bottom: 1px solid var(--c-dim);
+            display: flex; justify-content: space-between; align-items: center; padding: 0 20px;
+        }
+        
+        .header-actions { display: flex; gap: 10px; }
+        
+        .btn { 
+            background: #222; color: #fff; border: 1px solid var(--c-dim); padding: 5px 15px; 
+            font-family: var(--f-mono); cursor: pointer; font-size: 0.7rem; transition: 0.2s;
+        }
+        .btn:hover { border-color: var(--c-cyan); color: var(--c-cyan); }
+        .btn-active { background: var(--c-cyan); color: #000; border-color: var(--c-cyan); }
+        .btn-danger { background: var(--c-red); border-color: var(--c-red); }
+
+        .panel {
+            background: rgba(10, 15, 18, 0.9); border-right: 1px solid var(--c-dim);
+            padding: 15px; display: flex; flex-direction: column; gap: 20px;
+            font-size: 0.75rem; overflow-y: auto;
+        }
+        .panel-right { border-right: none; border-left: 1px solid var(--c-dim); }
+        .section-title { color: var(--c-orange); font-family: var(--f-head); font-weight: 700; font-size: 1rem; border-bottom: 1px solid var(--c-dim); margin-bottom: 10px; padding-bottom: 5px; }
+        .data-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .val { color: #fff; }
+
+        /* SLIDER STYLING */
+        .slider-container { margin-top: 10px; border: 1px dashed var(--c-dim); padding: 10px; }
+        input[type=range] { width: 100%; -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 15px; width: 15px; background: var(--c-cyan); margin-top: -5px; cursor: pointer; box-shadow: 0 0 10px var(--c-cyan); }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 5px; background: #333; border: 1px solid #555; }
+
+        /* VIEWPORT */
+        #viewport {
+            position: relative; background: #000; overflow: hidden;
+            display: flex; align-items: center; justify-content: center;
+        }
+        canvas { box-shadow: 0 0 50px rgba(0, 243, 255, 0.05); }
+        .overlay-text { position: absolute; pointer-events: none; font-family: var(--f-mono); font-size: 0.7rem; color: rgba(255,255,255,0.4); }
+        .tl { top: 10px; left: 10px; text-align: left; }
+        
+        #damage-overlay {
+            position: absolute; inset: 0; background: radial-gradient(circle, transparent 50%, rgba(255, 0, 0, 0.5) 100%);
+            opacity: 0; pointer-events: none; transition: opacity 0.1s;
+        }
+
+        #objective-msg {
+            position: absolute; top: 20%; width: 100%; text-align: center;
+            font-family: var(--f-head); font-size: 2rem; color: #fff; text-shadow: 0 0 20px var(--c-cyan);
+            pointer-events: none; opacity: 0; transition: opacity 0.5s;
+        }
+
+        /* TRANSMITTER OVERLAY (RC STICKS) */
+        #transmitter-overlay {
+            position: absolute; bottom: 20px; left: 20px; right: 20px; height: 160px;
+            display: none; justify-content: space-between; pointer-events: none;
+            z-index: 100;
+        }
+        .gimbal-zone {
+            width: 140px; height: 140px; background: rgba(255,255,255,0.02);
+            border: 2px dashed rgba(255,255,255,0.1); border-radius: 50%;
+            position: relative; pointer-events: auto; backdrop-filter: blur(2px);
+        }
+        .gimbal-stick {
+            width: 60px; height: 60px; background: rgba(0, 243, 255, 0.2); border: 2px solid var(--c-cyan);
+            border-radius: 50%; position: absolute; top: 38px; left: 38px;
+            box-shadow: 0 0 20px var(--c-cyan);
+        }
+        .label {
+            position: absolute; bottom: -25px; width: 100%; text-align: center; color: #888; font-size: 0.7rem; letter-spacing: 2px;
+        }
+
+        footer {
+            grid-column: 1 / -1; background: var(--bg-panel); border-top: 1px solid var(--c-dim);
+            display: flex; align-items: center; padding: 0 20px;
+            font-size: 0.7rem; color: #666; justify-content: space-between;
+        }
+
+        /* RESPONSIVE LAYOUT */
+        @media (max-width: 900px) {
+            #game-interface { grid-template-columns: 1fr; grid-template-rows: 60px auto 1fr auto auto 30px; display: flex; flex-direction: column; height: auto; min-height: 100vh; }
+            .panel { height: auto; flex-direction: row; flex-wrap: wrap; gap: 10px; padding: 10px; border-right: none; }
+            .panel > div { flex: 1; min-width: 140px; }
+            #viewport { height: 55vh; flex-grow: 1; border-left: none; border-right: none;}
+            .gimbal-zone { width: 120px; height: 120px; }
+            .gimbal-stick { width: 50px; height: 50px; top: 33px; left: 33px; }
+            
+            /* Order change for mobile viewing */
+            #viewport { order: 1; }
+            .panel-right { order: 2; border-left: none; }
+            .panel { order: 3; border-right: none; }
+            header { order: 0; }
+            footer { order: 4; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. BOOT SEQUENCE -->
+    <div id="boot-screen"></div>
+
+    <!-- 2. MAIN MENU -->
+    <div id="menu-screen">
+        <div class="menu-title">V-STORM <span>NEXUS</span></div>
+        
+        <div class="card-container">
+            <div class="mission-card" onclick="App.start('MAZE')">
+                <div class="mission-icon" style="color:var(--c-cyan)">▦</div>
+                <div class="mission-name">MAZE PROTOCOL</div>
+                <div class="mission-desc">Wide Corridor Mapping. 120px Grid. Avoid Collisions.</div>
+            </div>
+            <div class="mission-card" onclick="App.start('HAZMAT')">
+                <div class="mission-icon" style="color:var(--c-orange)">☢</div>
+                <div class="mission-name">HAZMAT OPS</div>
+                <div class="mission-desc">Heavy Rover Teleoperation. Collect Radiation Orbs.</div>
+            </div>
+        </div>
+        <div style="color: #666; font-size: 0.7rem;">
+            SECURE CONNECTION: velectronicsindustriesin.dpdns.org
+        </div>
+    </div>
+
+    <!-- 3. GAME INTERFACE -->
+    <div id="game-interface">
+        <header>
+            <div style="display:flex; align-items:center; gap:15px;">
+                <div style="border:1px solid var(--c-cyan); padding:3px 8px; font-size:0.8rem;">V-STORM MK IV</div>
+                <div style="font-size:0.8rem; display:none; @media(min-width:600px){display:block}" id="header-details">SYSTEM ONLINE</div>
+            </div>
+            <div class="header-actions">
+                <button class="btn" id="btn-rc" onclick="App.toggleRC()">🎮 RC MODE: OFF</button>
+                <button class="btn btn-danger" onclick="App.menu()">ABORT</button>
+            </div>
+        </header>
+
+        <aside class="panel">
+            <div>
+                <div class="section-title">TELEMETRY</div>
+                <div class="data-row"><span>VELOCITY</span> <span class="val" id="disp-vel">0.0 m/s</span></div>
+                <div class="data-row"><span>HEADING</span> <span class="val" id="disp-head">0°</span></div>
+                <div class="data-row"><span>SCORE</span> <span class="val" id="disp-score" style="color:var(--c-green)">0</span></div>
+                
+                <div class="slider-container">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:5px; color:var(--c-orange);">
+                        <span>MANUAL POWER</span>
+                        <span id="slider-val">80%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="80" oninput="App.updateSlider(this.value)">
+                </div>
+            </div>
+            <div id="mission-stats"></div>
+        </aside>
+
+        <main id="viewport">
+            <div id="damage-overlay"></div>
+            <div class="overlay-text tl">
+                CAM_1: LIVE FEED<br>
+                POINTS LOGIC: ACTIVE
+            </div>
+            <div id="objective-msg">OBJECTIVE COMPLETE</div>
+            
+            <canvas id="sim"></canvas>
+            
+            <!-- TRANSMITTER OVERLAY -->
+            <div id="transmitter-overlay">
+                <!-- Left Stick: Throttle (Up/Down) -->
+                <div class="gimbal-zone" id="gimbal-l">
+                    <div class="gimbal-stick" id="stick-l"></div>
+                    <div class="label">THROTTLE</div>
+                </div>
+                <!-- Right Stick: Steering (Left/Right) -->
+                <div class="gimbal-zone" id="gimbal-r">
+                    <div class="gimbal-stick" id="stick-r"></div>
+                    <div class="label">STEERING</div>
+                </div>
+            </div>
+        </main>
+
+        <aside class="panel panel-right">
+            <div>
+                <div class="section-title">HARDWARE SPECS</div>
+                <div id="hardware-list"></div>
+            </div>
+            <div>
+                <div class="section-title">PID CONTROLLER</div>
+                <div class="data-row"><span>Kp (PROP)</span> <span class="val">0.8</span></div>
+                <div class="data-row"><span>Ki (INTEG)</span> <span class="val">0.0</span></div>
+                <div class="data-row"><span>Kd (DERIV)</span> <span class="val">12.0</span></div>
+                <div style="border:1px solid var(--c-dim); padding:10px; margin-top:10px; text-align:center;">
+                    <div style="font-size:0.6rem; color:#666;">PID_OUTPUT</div>
+                    <div style="font-size:1.2rem; color:var(--c-cyan);" id="disp-pid">-0.00</div>
+                </div>
+            </div>
+        </aside>
+
+        <footer>
+            <span>KERNEL: 4.19.0-rt-vstorm</span>
+            <span>velectronicsindustriesin.dpdns.org</span>
+        </footer>
+    </div>
+
+    <script>
+        // --- 1. APP CONTROLLER ---
+        const App = {
+            mode: null,
+            rcMode: false,
+            manualThrust: 0.8,
+
+            init: () => {
+                BootSequence.run();
+                Input.init();
+                window.addEventListener('resize', Game.resize);
+            },
+            
+            updateSlider: (val) => {
+                // Manual power is set by the user (0 to 1)
+                App.manualThrust = val / 100;
+                document.getElementById('slider-val').innerText = val + "%";
+            },
+
+            toggleRC: () => {
+                App.rcMode = !App.rcMode;
+                const btn = document.getElementById('btn-rc');
+                const overlay = document.getElementById('transmitter-overlay');
+                
+                if(App.rcMode) {
+                    btn.innerText = "🎮 RC MODE: ON";
+                    btn.classList.add('btn-active');
+                    overlay.style.display = 'flex';
+                } else {
+                    btn.innerText = "🎮 RC MODE: OFF";
+                    btn.classList.remove('btn-active');
+                    overlay.style.display = 'none';
+                }
+            },
+
+            menu: () => {
+                App.mode = null;
+                document.getElementById('game-interface').style.opacity = 0;
+                setTimeout(() => {
+                    document.getElementById('game-interface').style.display = 'none';
+                    document.getElementById('menu-screen').style.display = 'flex';
+                    setTimeout(() => document.getElementById('menu-screen').style.opacity = 1, 50);
+                }, 500);
+            },
+
+            start: (mode) => {
+                App.mode = mode;
+                document.getElementById('menu-screen').style.opacity = 0;
+                
+                const trans = document.getElementById('transmitter-overlay');
+                trans.style.display = (App.rcMode) ? 'flex' : 'none';
+
+
+                setTimeout(() => {
+                    document.getElementById('menu-screen').style.display = 'none';
+                    document.getElementById('game-interface').style.display = 'grid';
+                    setTimeout(() => document.getElementById('game-interface').style.opacity = 1, 50);
+                    Game.init(mode);
+                    App.populateHardware(mode);
+                }, 500);
+            },
+
+            populateHardware: (mode) => {
+                const list = document.getElementById('hardware-list');
+                const specs = mode === 'MAZE' ? [
+                    {k: 'MCU', v: 'STM32F103'},
+                    {k: 'SENSORS', v: 'Lidar VL53L0X'},
+                    {k: 'IMU', v: 'MPU6050'},
+                    {k: 'DRIVER', v: 'L298N H-Bridge'}
+                ] : [
+                    {k: 'MCU', v: 'Raspberry Pi 4'},
+                    {k: 'CAM', v: 'OV5647 5MP'},
+                    {k: 'COMMS', v: 'LoRa 433MHz'},
+                    {k: 'MOTORS', v: 'High-Torque DC'}
+                ];
+                list.innerHTML = specs.map(s => `<div class="data-row"><span>${s.k}</span> <span class="val">${s.v}</span></div>`).join('');
+            }
+        };
+
+        // --- 2. INPUT ---
+        const Input = {
+            keys: { ArrowUp:0, ArrowDown:0, ArrowLeft:0, ArrowRight:0 },
+            sticks: { ly:0, rx:0 }, // Left-Y (Throttle), Right-X (Steering)
+            
+            init: () => {
+                window.addEventListener('keydown', e => { if(Input.keys.hasOwnProperty(e.key)) Input.keys[e.key]=1; });
+                window.addEventListener('keyup', e => { if(Input.keys.hasOwnProperty(e.key)) Input.keys[e.key]=0; });
+                
+                Input.setupGimbal('gimbal-l', 'stick-l', 'ly', 'y'); 
+                Input.setupGimbal('gimbal-r', 'stick-r', 'rx', 'x'); 
+            },
+
+            setupGimbal: (zoneId, stickId, valKey, axis) => {
+                const zone = document.getElementById(zoneId);
+                const stick = document.getElementById(stickId);
+                let touchId = null;
+
+                const update = (pageX, pageY) => {
+                    const rect = zone.getBoundingClientRect();
+                    const radius = rect.width / 2;
+                    const cx = rect.left + radius; 
+                    const cy = rect.top + radius;
+                    
+                    let dx = pageX - cx, dy = pageY - cy;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    const limit = radius - 20;
+                    
+                    if(dist > limit) { dx *= limit/dist; dy *= limit/dist; }
+                    
+                    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+                    
+                    if(axis === 'y') Input.sticks[valKey] = -dy/limit; 
+                    if(axis === 'x') Input.sticks[valKey] = dx/limit;
+                };
+
+                const reset = () => {
+                    touchId = null;
+                    stick.style.transform = `translate(0,0)`;
+                    Input.sticks[valKey] = 0;
+                };
+
+                zone.addEventListener('touchstart', e => {
+                    e.preventDefault();
+                    if(touchId === null) {
+                        const t = e.changedTouches[0];
+                        touchId = t.identifier;
+                        update(t.pageX, t.pageY);
+                    }
+                }, {passive: false});
+
+                zone.addEventListener('touchmove', e => {
+                    e.preventDefault();
+                    for(let i=0; i<e.changedTouches.length; i++) {
+                        if(e.changedTouches[i].identifier === touchId) {
+                            update(e.changedTouches[i].pageX, e.changedTouches[i].pageY);
+                        }
+                    }
+                }, {passive: false});
+
+                zone.addEventListener('touchend', e => {
+                    for(let i=0; i<e.changedTouches.length; i++) {
+                        if(e.changedTouches[i].identifier === touchId) reset();
+                    }
+                });
+            }
+        };
+
+        // --- 3. GAME ENGINE ---
+        const Game = {
+            cvs: document.getElementById('sim'),
+            ctx: null, w:0, h:0,
+            bot: { x:0, y:0, ang:0, spd:0, r:16 },
+            cam: { x:0, y:0 },
+            
+            score: 0,
+            lastX: 0, lastY: 0,
+            damageTimer: 0,
+
+            cellSize: 120, // WIDER CORRIDORS
+            grid: [], rows:0, cols:0,
+            orbs: [], 
+            
+            init: (mode) => {
+                Game.ctx = Game.cvs.getContext('2d');
+                Game.resize();
+                
+                Game.score = 0;
+                Game.bot = { x:0, y:0, ang:-1.57, spd:0, r:16 };
+                Game.lastX = Game.bot.x; Game.lastY = Game.bot.y;
+                
+                if(mode === 'MAZE') {
+                    document.getElementById('objective-msg').style.display = 'none';
+                    Maze.generate();
+                    Game.bot.x = Game.cellSize/2;
+                    Game.bot.y = Game.cellSize/2;
+                } else {
+                    document.getElementById('objective-msg').style.display = 'none';
+                    Hazmat.init();
+                }
+                
+                requestAnimationFrame(Game.loop);
+            },
+            
+            resize: () => {
+                const p = Game.cvs.parentElement;
+                Game.w = p.offsetWidth;
+                Game.h = p.offsetHeight;
+                Game.cvs.width = Game.w;
+                Game.cvs.height = Game.h;
+                if(App.mode === 'MAZE') {
+                    Game.cols = Math.floor(20); Game.rows = Math.floor(20);
+                }
+            },
+            
+            update: () => {
+                if(!App.mode) return;
+                
+                const thrInput = Input.sticks.ly + (App.rcMode ? 0 : (Input.keys.ArrowUp - Input.keys.ArrowDown));
+                const rotInput = Input.sticks.rx + (App.rcMode ? 0 : (Input.keys.ArrowRight - Input.keys.ArrowLeft));
+                
+                // Physics
+                Game.bot.ang += rotInput * 0.08; 
+                const targetSpeed = thrInput * (4.0 * App.manualThrust); // DIRECT CONTROL FROM SLIDER * INPUT
+                Game.bot.spd += (targetSpeed - Game.bot.spd) * 0.1;
+
+                const nx = Game.bot.x + Math.cos(Game.bot.ang) * Game.bot.spd * 5;
+                const ny = Game.bot.y + Math.sin(Game.bot.ang) * Game.bot.spd * 5;
+                
+                // Collision
+                const wallBuffer = 12;
+                let collide = false;
+                
+                if(App.mode === 'MAZE') {
+                    if(Maze.check(nx, ny, Game.bot.r + wallBuffer)) collide = true;
+                } else {
+                    if(nx < -400 || nx > 400 || ny < -400 || ny > 400) collide = true;
+                }
+
+                if(!collide) {
+                    Game.bot.x = nx;
+                    Game.bot.y = ny;
+                    
+                    // POINTS: Movement
+                    const dist = Math.sqrt(Math.pow(Game.bot.x - Game.lastX, 2) + Math.pow(Game.bot.y - Game.lastY, 2));
+                    if(dist > 50) { 
+                        Game.score += 10;
+                        Game.lastX = Game.bot.x;
+                        Game.lastY = Game.bot.y;
+                    }
+                } else {
+                    // POINTS: Damage
+                    Game.bot.spd *= -0.3; // Bounce
+                    if(Game.damageTimer <= 0) {
+                        Game.score -= 50;
+                        Game.damageTimer = 30;
+                        const overlay = document.getElementById('damage-overlay');
+                        overlay.style.opacity = 1;
+                        setTimeout(()=>overlay.style.opacity=0, 200);
+                    }
+                }
+                
+                if(Game.damageTimer > 0) Game.damageTimer--;
+
+                // Camera Follow
+                Game.cam.x += (Game.bot.x - Game.cam.x) * 0.1;
+                Game.cam.y += (Game.bot.y - Game.cam.y) * 0.1;
+                
+                if(App.mode === 'MAZE') Maze.update();
+                if(App.mode === 'HAZMAT') Hazmat.update();
+                
+                // HUD Updates
+                document.getElementById('disp-vel').innerText = Math.abs(Game.bot.spd*2).toFixed(1) + " m/s";
+                document.getElementById('disp-head').innerText = Math.floor(Game.bot.ang * 180/Math.PI)%360 + "°";
+                document.getElementById('disp-score').innerText = Game.score;
+                document.getElementById('disp-pid').innerText = (Math.random()*2 - 1).toFixed(2);
+            },
+            
+            draw: () => {
+                if(!App.mode) return;
+                const ctx = Game.ctx;
+                
+                ctx.fillStyle = '#050505'; ctx.fillRect(0,0,Game.w, Game.h);
+                
+                ctx.save();
+                ctx.translate(Game.w/2, Game.h/2);
+                ctx.translate(-Game.cam.x, -Game.cam.y);
+                
+                if(App.mode === 'MAZE') Maze.draw(ctx);
+                if(App.mode === 'HAZMAT') Hazmat.draw(ctx);
+                
+                // Draw Bot (V-STORM MK IV)
+                ctx.save();
+                ctx.translate(Game.bot.x, Game.bot.y);
+                ctx.rotate(Game.bot.ang);
+                
+                // Bot Draw Logic
+                const botColor = (App.mode==='MAZE')?'var(--c-cyan)':'var(--c-orange)';
+                
+                // Treads
+                ctx.fillStyle = '#222'; 
+                ctx.fillRect(-18, -22, 36, 12); ctx.fillRect(-18, 10, 36, 12);
+                
+                // Chassis
+                ctx.fillStyle = '#111'; 
+                ctx.strokeStyle = botColor;
+                ctx.lineWidth = 2; ctx.shadowBlur = 10; ctx.shadowColor = botColor;
+                ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(0, 14); ctx.lineTo(-14, 14); ctx.lineTo(-14, -14); ctx.lineTo(0, -14); ctx.fill(); ctx.stroke();
+                
+                // Turret
+                ctx.fillStyle = botColor; ctx.beginPath(); ctx.arc(0,0,5,0,Math.PI*2); ctx.fill();
+                
+                ctx.restore();
+                ctx.restore();
+            },
+            
+            loop: () => {
+                Game.update();
+                Game.draw();
+                requestAnimationFrame(Game.loop);
+            }
+        };
+
+        // --- 4. MAZE & HAZMAT ---
+        const Maze = {
+            cells: [], w:20, h:20,
+            generate: () => {
+                Maze.w = 20; Maze.h = 20;
+                Maze.cells = [];
+                for(let r=0; r<Maze.h; r++) {
+                    let row = [];
+                    for(let c=0; c<Maze.w; c++) row.push({t:1, r:1, b:1, l:1, v:0});
+                    Maze.cells.push(row);
+                }
+                let stack = [];
+                let curr = {r:0, c:0};
+                Maze.cells[0][0].v = 1;
+                let visited = 1;
+                while(visited < Maze.w*Maze.h) {
+                    let n = [];
+                    if(curr.r>0 && !Maze.cells[curr.r-1][curr.c].v) n.push({r:curr.r-1, c:curr.c, d:'t', op:'b'});
+                    if(curr.c<Maze.w-1 && !Maze.cells[curr.r][curr.c+1].v) n.push({r:curr.r, c:curr.c+1, d:'r', op:'l'});
+                    if(curr.r<Maze.h-1 && !Maze.cells[curr.r+1][curr.c].v) n.push({r:curr.r+1, c:curr.c, d:'b', op:'t'});
+                    if(curr.c>0 && !Maze.cells[curr.r][curr.c-1].v) n.push({r:curr.r, c:curr.c-1, d:'l', op:'r'});
+                    if(n.length > 0) {
+                        let next = n[Math.floor(Math.random()*n.length)];
+                        Maze.cells[curr.r][curr.c][next.d] = 0;
+                        Maze.cells[next.r][next.c][next.op] = 0;
+                        stack.push(curr); curr = {r:next.r, c:next.c}; Maze.cells[curr.r][curr.c].v = 1; visited++;
+                    } else if(stack.length>0) curr = stack.pop();
+                    else break;
+                }
+            },
+            check: (x, y, r) => {
+                let c = Math.floor(x / Game.cellSize);
+                let r_idx = Math.floor(y / Game.cellSize);
+                if(c<0 || c>=Maze.w || r_idx<0 || r_idx>=Maze.h) return true;
+                let cell = Maze.cells[r_idx][c];
+                let lx = x % Game.cellSize;
+                let ly = y % Game.cellSize;
+                let margin = r + 12; // Wall half-width
+                if(cell.t && ly < margin) return true;
+                if(cell.b && ly > Game.cellSize - margin) return true;
+                if(cell.l && lx < margin) return true;
+                if(cell.r && lx > Game.cellSize - margin) return true;
+                return false;
+            },
+            update: () => {},
+            draw: (ctx) => {
+                ctx.strokeStyle = '#2a3b45'; ctx.lineWidth = 24; ctx.lineCap = 'square'; ctx.beginPath();
+                for(let r=0; r<Maze.h; r++) {
+                    for(let c=0; c<Maze.w; c++) {
+                        let cx = c * Game.cellSize; let cy = r * Game.cellSize; let cell = Maze.cells[r][c];
+                        if(cell.t) { ctx.moveTo(cx, cy); ctx.lineTo(cx+Game.cellSize, cy); }
+                        if(cell.l) { ctx.moveTo(cx, cy); ctx.lineTo(cx, cy+Game.cellSize); }
+                        if(r===Maze.h-1) { ctx.moveTo(cx, cy+Game.cellSize); ctx.lineTo(cx+Game.cellSize, cy+Game.cellSize); }
+                        if(c===Maze.w-1) { ctx.moveTo(cx+Game.cellSize, cy); ctx.lineTo(cx+Game.cellSize, cy+Game.cellSize); }
+                    }
+                }
+                ctx.stroke();
+                ctx.fillStyle = 'rgba(0, 243, 255, 0.2)';
+                ctx.fillRect((Maze.w-1)*Game.cellSize, (Maze.h-1)*Game.cellSize, Game.cellSize, Game.cellSize);
+            }
+        };
+
+        const Hazmat = {
+            orbs: [], 
+            init: () => {
+                Hazmat.orbs = [];
+                for(let i=0; i<5; i++) Hazmat.orbs.push({x:(Math.random()-0.5)*600, y:(Math.random()-0.5)*600, vx:0, vy:0});
+                Game.bot.x = 0; Game.bot.y = 0;
+            },
+            update: () => {
+                let collected = 0;
+                Hazmat.orbs.forEach(o => {
+                    let dx = o.x - Game.bot.x, dy = o.y - Game.bot.y;
+                    if(Math.sqrt(dx*dx + dy*dy) < 40) {
+                        let a = Math.atan2(dy, dx); o.vx += Math.cos(a)*2; o.vy += Math.sin(a)*2;
+                    }
+                    o.x += o.vx; o.y += o.vy; o.vx*=0.95; o.vy*=0.95;
+                    // FIX: Check containment zone centered at 0,0
+                    if(o.x > -100 && o.x < 100 && o.y > -100 && o.y < 100) {
+                         collected++;
+                    }
+                });
+                if(collected===5) Game.score += 1000;
+            },
+            draw: (ctx) => {
+                ctx.strokeStyle = 'var(--c-green)'; ctx.lineWidth = 2; ctx.strokeRect(-100,-100,200,200);
+                ctx.fillStyle = 'rgba(0, 255, 65, 0.1)'; ctx.fillRect(-100,-100,200,200);
+                ctx.fillStyle = 'var(--c-orange)'; ctx.shadowBlur = 10; ctx.shadowColor = 'var(--c-orange)';
+                Hazmat.orbs.forEach(o => { ctx.beginPath(); ctx.arc(o.x,o.y,10,0,Math.PI*2); ctx.fill(); });
+                ctx.shadowBlur = 0;
+            }
+        };
+
+        // --- 5. BOOT ---
+        const BootSequence = {
+            logs: ["LOADING KERNEL...", "CHECKING I/O...", "CALIBRATING GYRO...", "SYSTEM READY."],
+            run: () => {
+                const el = document.getElementById('boot-screen');
+                let i=0;
+                const n = () => {
+                    if(i<4) { 
+                        const d=document.createElement('div'); d.innerText="> "+BootSequence.logs[i]; el.appendChild(d); i++; setTimeout(n, 200); 
+                    } else { 
+                        setTimeout(()=>{ el.style.opacity=0; setTimeout(()=>{el.style.display='none'; App.menu();},500); }, 500); 
+                    }
+                };
+                n();
+            }
+        };
+
+        window.onload = App.init;
+    </script>
+</body>
+</html>

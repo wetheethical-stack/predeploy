@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>V-STORM MK VI // STRIKER ELITE</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;800&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* * =================================================================
+         * V-STORM OS STYLESHEET [MK VI STRIKER PRO]
+         * =================================================================
+         */
+
+        :root {
+            --bg-void: #020204;
+            --bg-panel: rgba(8, 10, 12, 0.96);
+            
+            --neon-core: #00f3ff;  /* Player / System */
+            --neon-warn: #ffae00;  /* Enemy / Goal */
+            --neon-crit: #ff003c;  /* Alert */
+            --neon-ball: #ffffff;  /* Ball */
+            
+            --font-head: 'Orbitron', sans-serif;
+            --font-ui: 'Rajdhani', sans-serif;
+            --font-code: 'JetBrains Mono', monospace;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: var(--bg-void);
+            color: #d0d0d0;
+            font-family: var(--font-ui);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* SCANLINE OVERLAY */
+        body::after {
+            content: ""; position: absolute; inset: 0;
+            background: linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,0.1) 50%);
+            background-size: 100% 3px; pointer-events: none; z-index: 9999;
+        }
+
+        /* SCROLLBARS */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--neon-core); }
+
+        /* =================================================================
+           LAYER 1: UI STRUCTURE (RESPONSIVE GRID)
+           ================================================================= */
+        #interface-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr 320px;
+            grid-template-rows: 60px 1fr 180px;
+            width: 100%; height: 100%;
+            transition: all 0.3s ease;
+        }
+
+        /* HEADER */
+        .header {
+            grid-column: 1 / -1;
+            background: rgba(5,5,5,0.95);
+            border-bottom: 1px solid #222;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px;
+            z-index: 100;
+        }
+        .logo { font-family: var(--font-head); font-size: 1.5rem; letter-spacing: 3px; color: #fff; text-shadow: 0 0 10px rgba(0, 243, 255, 0.3); white-space: nowrap;}
+        .logo span { color: var(--neon-core); }
+        .header-controls { display: flex; gap: 10px; align-items: center; }
+        
+        .btn-icon {
+            background: transparent; border: 1px solid #333; color: var(--neon-core);
+            font-family: var(--font-code); cursor: pointer; padding: 5px 10px;
+            font-size: 0.8rem; transition: 0.2s;
+        }
+        .btn-icon:hover { background: var(--neon-core); color: #000; }
+
+        /* PANELS */
+        .panel {
+            background: var(--bg-panel);
+            border: 1px solid #222;
+            display: flex; flex-direction: column;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+        .panel-head {
+            background: linear-gradient(90deg, #0f0f0f 0%, transparent 100%);
+            border-bottom: 1px solid #222;
+            padding: 10px 15px;
+            font-family: var(--font-head); font-size: 0.7rem; color: #666;
+            letter-spacing: 2px;
+            display: flex; justify-content: space-between;
+        }
+        .panel-content { padding: 15px; overflow-y: auto; flex: 1; }
+
+        /* LEFT PANEL: TELEMETRY */
+        .meter-box { margin-bottom: 20px; }
+        .meter-label { display: flex; justify-content: space-between; font-family: var(--font-code); font-size: 0.75rem; margin-bottom: 4px; color: #888; }
+        .meter-bar-bg { width: 100%; height: 4px; background: #1a1a1a; border-radius: 2px; overflow: hidden; }
+        .meter-fill { height: 100%; width: 0%; background: var(--neon-core); transition: width 0.1s; box-shadow: 0 0 8px var(--neon-core); }
+        
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .stat-item { background: #0a0a0a; border: 1px solid #222; padding: 8px; text-align: center; }
+        .stat-val { font-family: var(--font-head); font-size: 1.1rem; color: #fff; display: block; }
+        .stat-key { font-family: var(--font-code); font-size: 0.6rem; color: #666; letter-spacing: 1px; }
+
+        /* CENTER: VIEWPORT */
+        #viewport {
+            grid-column: 2 / 3; grid-row: 2 / 3;
+            background: #050505;
+            position: relative; overflow: hidden;
+            border-left: 1px solid #222; border-right: 1px solid #222;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        .hud-overlay {
+            position: absolute; top: 15px; left: 15px;
+            font-family: var(--font-code); font-size: 0.7rem; color: rgba(255,255,255,0.7);
+            pointer-events: none; line-height: 1.5; z-index: 10;
+        }
+        .score-board {
+            position: absolute; top: 15px; left: 50%; transform: translateX(-50%);
+            font-family: var(--font-head); font-size: 1.5rem; color: #fff;
+            text-shadow: 0 0 10px rgba(0,0,0,0.8); text-align: center; z-index: 10;
+            display: flex; gap: 20px; background: rgba(0,0,0,0.5); padding: 5px 20px; border-radius: 4px; border: 1px solid #333;
+        }
+        .score-p { color: var(--neon-core); }
+        .score-e { color: var(--neon-warn); }
+
+        /* VIRTUAL TRANSMITTER UI */
+        #tx-overlay {
+            position: absolute; bottom: 20px; left: 20px; right: 20px; height: 140px;
+            display: none; justify-content: space-between; pointer-events: none;
+            z-index: 20;
+        }
+        #tx-overlay.active { display: flex; }
+        
+        .tx-stick-area {
+            width: 140px; height: 140px;
+            border: 2px dashed rgba(0, 243, 255, 0.3);
+            border-radius: 50%;
+            background: rgba(0,0,0,0.4);
+            position: relative;
+            pointer-events: auto; /* Allow interaction */
+            backdrop-filter: blur(2px);
+            touch-action: none; /* CRITICAL FOR MOBILE */
+        }
+        .tx-stick-area::before { content: "THROTTLE"; position: absolute; top: -20px; width: 100%; text-align: center; font-family: var(--font-code); font-size: 0.7rem; color: var(--neon-core); }
+        .tx-stick-area:last-child::before { content: "STEERING"; }
+
+        .tx-knob {
+            width: 50px; height: 50px;
+            background: radial-gradient(circle, #fff 0%, #888 100%);
+            border-radius: 50%;
+            position: absolute; top: 45px; left: 45px; /* Center */
+            box-shadow: 0 0 15px var(--neon-core);
+            cursor: grab;
+        }
+        .tx-knob:active { cursor: grabbing; background: var(--neon-core); }
+
+        /* BOTTOM: CONSOLE */
+        #console-panel {
+            grid-column: 2 / 3; grid-row: 3 / 4;
+            background: #000; border-top: 1px solid #222;
+            padding: 10px;
+            font-family: var(--font-code); font-size: 0.75rem;
+            display: flex; flex-direction: column-reverse;
+            overflow-y: hidden;
+        }
+        .log-line { margin-top: 3px; padding-left: 8px; border-left: 2px solid transparent; }
+        .log-info { color: #666; }
+        .log-warn { color: var(--neon-warn); border-left-color: var(--neon-warn); }
+        .log-crit { color: var(--neon-crit); border-left-color: var(--neon-crit); }
+        .log-sys { color: var(--neon-core); border-left-color: var(--neon-core); }
+        .log-goal { color: var(--neon-drive); border-left-color: var(--neon-drive); font-weight: bold; }
+
+        /* RIGHT PANEL: MANIFEST */
+        .bom-group { margin-bottom: 15px; }
+        .bom-title { 
+            color: var(--neon-core); font-family: var(--font-head); font-size: 0.75rem; 
+            margin-bottom: 8px; border-bottom: 1px solid #333; padding-bottom: 4px;
+        }
+        .bom-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(255,255,255,0.03); border-left: 2px solid #333;
+            padding: 6px 8px; margin-bottom: 4px; font-size: 0.7rem;
+            transition: 0.2s;
+        }
+        .bom-item:hover { border-left-color: var(--neon-core); background: rgba(0, 243, 255, 0.05); }
+        .bom-name { color: #ccc; font-weight: 600; }
+        .bom-meta { font-family: var(--font-code); color: #666; font-size: 0.6rem; }
+        .bom-qty { background: #222; color: #fff; padding: 1px 5px; border-radius: 2px; margin-left: 8px; font-size: 0.65rem;}
+
+        /* SLIDER STYLING */
+        input[type=range] {
+            width: 100%; -webkit-appearance: none; height: 4px; background: #222; border-radius: 2px; outline: none; margin-top: 5px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 14px; height: 14px; background: var(--neon-core); border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px var(--neon-core); border: 2px solid #fff;
+        }
+        /* Color override for Enemy Slider */
+        #ai-slider::-webkit-slider-thumb { background: var(--neon-warn); box-shadow: 0 0 10px var(--neon-warn); }
+
+        /* INPUT TOGGLE */
+        .input-toggle { display: flex; gap: 5px; margin-bottom: 15px; }
+        .toggle-btn {
+            flex: 1; background: #111; border: 1px solid #333; color: #666;
+            padding: 10px; font-family: var(--font-head); font-size: 0.7rem; cursor: pointer;
+        }
+        .toggle-btn.active { background: var(--neon-core); color: #000; border-color: var(--neon-core); font-weight: bold; }
+
+        .key-map { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .key-item {
+            background: #111; border: 1px solid #333; padding: 6px;
+            text-align: center; font-family: var(--font-code); font-size: 0.65rem; color: #888;
+        }
+        .key-item.active { background: var(--neon-core); color: #000; box-shadow: 0 0 10px var(--neon-core); border-color: var(--neon-core); font-weight: bold;}
+
+        /* =================================================================
+           RESPONSIVE BREAKPOINTS
+           ================================================================= */
+        @media (max-width: 1024px) {
+            #interface-grid {
+                grid-template-columns: 1fr;
+                /* Header, Sim (55vh), Console, Controls, Manifest */
+                grid-template-rows: 60px 55vh 80px auto auto;
+                overflow-y: auto; height: auto; min-height: 100vh;
+            }
+            .header { position: sticky; top: 0; }
+            #viewport { grid-column: 1 / -1; grid-row: 2 / 3; border: none; border-bottom: 1px solid #222; }
+            #console-panel { grid-column: 1 / -1; grid-row: 3 / 4; }
+            .panel { grid-column: 1 / -1; border: none; border-bottom: 1px solid #333; height: auto; }
+            .tx-stick-area { width: 120px; height: 120px; }
+            .tx-knob { top: 35px; left: 35px; }
+            #tx-overlay { bottom: 10px; left: 10px; right: 10px; height: 120px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="interface-grid">
+        <!-- HEADER -->
+        <header class="header">
+            <div class="logo">V-STORM <span>MK VI</span></div>
+            <div class="header-controls">
+                <button class="btn-icon" onclick="UI.toggleFullscreen()">⛶ FS</button>
+            </div>
+        </header>
+
+        <!-- LEFT: TELEMETRY -->
+        <aside class="panel">
+            <div class="panel-head"><span>LIVE TELEMETRY</span><span>[RX]</span></div>
+            <div class="panel-content">
+                
+                <div class="stat-grid">
+                    <div class="stat-item">
+                        <span class="stat-val" id="val-speed">000</span>
+                        <span class="stat-key">KM/H</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-val" id="val-batt">98</span>
+                        <span class="stat-key">BAT %</span>
+                    </div>
+                </div>
+
+                <div class="meter-box">
+                    <div class="meter-label"><span>THROTTLE</span><span id="txt-thr">0%</span></div>
+                    <div class="meter-bar-bg"><div id="bar-thr" class="meter-fill" style="background:var(--neon-drive)"></div></div>
+                </div>
+
+                <div class="meter-box">
+                    <div class="meter-label"><span>MOTOR LOAD</span><span id="txt-brk">0%</span></div>
+                    <div class="meter-bar-bg"><div id="bar-brk" class="meter-fill" style="background:var(--neon-core)"></div></div>
+                </div>
+
+                <div class="meter-box">
+                    <div class="meter-label"><span>IMPACT FORCE</span><span id="txt-g">0.0G</span></div>
+                    <div class="meter-bar-bg"><div id="bar-g" class="meter-fill" style="background:var(--neon-crit); width:0%;"></div></div>
+                </div>
+
+                <div style="margin-top:20px; padding:10px; background:rgba(0,0,0,0.5); border:1px solid #333; font-family:var(--font-code); font-size:0.7rem;">
+                    <div style="color:var(--neon-core)">MATCH STATUS:</div>
+                    <div id="match-status">IN PROGRESS</div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- CENTER: GAME VIEWPORT -->
+        <section id="viewport">
+            <div class="hud-overlay">
+                <div>MODE: SOCCER 1v1</div>
+                <div>ARENA: VECTOR_DOME</div>
+                <div>AI: DEFENSE_MATRIX_V4</div>
+            </div>
+            
+            <div class="score-board">
+                <span class="score-p" id="score-p">0</span>
+                <span style="color:#666">-</span>
+                <span class="score-e" id="score-e">0</span>
+            </div>
+
+            <canvas id="race-canvas"></canvas>
+
+            <!-- VIRTUAL TRANSMITTER OVERLAY -->
+            <div id="tx-overlay">
+                <div class="tx-stick-area" id="stick-l">
+                    <div class="tx-knob" id="knob-l"></div>
+                </div>
+                <div class="tx-stick-area" id="stick-r">
+                    <div class="tx-knob" id="knob-r"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BOTTOM: CONSOLE -->
+        <div id="console-panel">
+            <div class="log-line log-info">> SYSTEM INITIALIZED. WAITING FOR INPUT...</div>
+        </div>
+
+        <!-- RIGHT: HARDWARE MANIFEST -->
+        <aside class="panel">
+            <div class="panel-head"><span>SOCCER CONFIG</span><span>[DB_V6]</span></div>
+            <div class="panel-content">
+                
+                <!-- INPUT TOGGLE -->
+                <div style="font-family:var(--font-head); font-size:0.7rem; color:#fff; margin-bottom:5px;">INPUT SOURCE</div>
+                <div class="input-toggle">
+                    <button class="toggle-btn active" id="btn-keys" onclick="Input.setMode('keys')">KEYBOARD</button>
+                    <button class="toggle-btn" id="btn-tx" onclick="Input.setMode('tx')">TRANSMITTER</button>
+                </div>
+
+                <!-- PLAYER SPEED SLIDER -->
+                <div class="bom-group">
+                    <div class="bom-title">PERFORMANCE TUNING (PLAYER)</div>
+                    <div style="font-family:var(--font-code); font-size:0.7rem; color:#888; display:flex; justify-content:space-between; margin-bottom:5px;">
+                        <span>MAX OUTPUT</span>
+                        <span id="speed-disp" style="color:var(--neon-core)">100%</span>
+                    </div>
+                    <input type="range" id="speed-slider" min="50" max="150" value="100">
+                </div>
+
+                <!-- AI DIFFICULTY SLIDER -->
+                <div class="bom-group">
+                    <div class="bom-title">OPPONENT CONFIG</div>
+                    <div style="font-family:var(--font-code); font-size:0.7rem; color:#888; display:flex; justify-content:space-between; margin-bottom:5px;">
+                        <span>AI LEVEL</span>
+                        <span id="ai-disp" style="color:var(--neon-warn)">RECRUIT</span>
+                    </div>
+                    <input type="range" id="ai-slider" min="1" max="6" step="1" value="1">
+                </div>
+
+                <div class="bom-group">
+                    <div class="bom-title">PROPULSION</div>
+                    <div class="bom-item">
+                        <div><div class="bom-name">Vector-X All-Terrain Wheels</div><div class="bom-meta">High-Grip Comp.</div></div>
+                        <div class="bom-qty">x4</div>
+                    </div>
+                    <div class="bom-item">
+                        <div><div class="bom-name">Flux-Core High-Torque</div><div class="bom-meta">330 RPM | D32R138C</div></div>
+                        <div class="bom-qty">x4</div>
+                    </div>
+                </div>
+
+                <div class="bom-group">
+                    <div class="bom-title">SYSTEMS</div>
+                    <div class="bom-item">
+                        <div><div class="bom-name">Omni-Link Telemetry</div><div class="bom-meta">CC2500 Radio Link</div></div>
+                        <div class="bom-qty">x1</div>
+                    </div>
+                </div>
+
+                <div class="key-map" id="key-legend">
+                    <div class="key-item" id="key-up">▲ FWD</div>
+                    <div class="key-item" id="key-down">▼ REV</div>
+                    <div class="key-item" id="key-left">◀ LEFT</div>
+                    <div class="key-item" id="key-right">▶ RIGHT</div>
+                    <div class="key-item" style="grid-column:span 2" id="key-space">SPACE [TURBO]</div>
+                    <div class="key-item" style="grid-column:span 2" id="key-x">X [RESET FIELD]</div>
+                </div>
+
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        /* * =================================================================
+         * V-STORM PHYSICS ENGINE V6.4 (STRIKER ELITE)
+         * AUTHOR: SYSTEM
+         * ================================================================= */
+
+        // --- UTILS ---
+        const Rand = (min, max) => Math.random() * (max - min) + min;
+        const Log = (msg, type='info') => {
+            const el = document.getElementById('console-panel');
+            const d = document.createElement('div');
+            d.className = `log-line log-${type}`;
+            d.innerText = `> ${msg}`;
+            el.prepend(d);
+            if(el.children.length > 10) el.lastChild.remove();
+        };
+
+        const UI = {
+            toggleFullscreen: () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(err => Log(`Err: ${err.message}`, "crit"));
+                } else {
+                    document.exitFullscreen();
+                }
+            }
+        };
+
+        // --- AI CONFIGURATION MATRIX ---
+        const AI_CONFIG = {
+            1: { name: "RECRUIT", accel: 0.25, turn: 0.04, friction: 0.92, label: "EASY" },
+            2: { name: "ROOKIE",  accel: 0.35, turn: 0.06, friction: 0.93, label: "NORMAL" },
+            3: { name: "VETERAN", accel: 0.45, turn: 0.08, friction: 0.94, label: "HARD" },
+            4: { name: "ELITE",   accel: 0.55, turn: 0.10, friction: 0.95, label: "EXPERT" },
+            5: { name: "MASTER",  accel: 0.70, turn: 0.12, friction: 0.96, label: "NIGHTMARE" },
+            6: { name: "LEGEND",  accel: 0.90, turn: 0.15, friction: 0.97, label: "IMPOSSIBLE" }
+        };
+
+        // --- INPUT ---
+        const Input = {
+            mode: 'keys',
+            keys: { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, ' ': false },
+            tx: { throttle: 0, steering: 0 }, 
+            speedMod: 1.0,
+
+            init: () => {
+                window.addEventListener('keydown', e => {
+                    if(Input.keys.hasOwnProperty(e.key)) Input.keys[e.key] = true;
+                    if(e.key.toLowerCase() === 'x') Game.reset();
+                    Input.updateUI();
+                });
+                window.addEventListener('keyup', e => {
+                    if(Input.keys.hasOwnProperty(e.key)) Input.keys[e.key] = false;
+                    Input.updateUI();
+                });
+
+                Input.setupStick('stick-l', 'knob-l', (x, y) => Input.tx.throttle = -y); 
+                Input.setupStick('stick-r', 'knob-r', (x, y) => Input.tx.steering = x);
+                
+                // Speed Slider Logic
+                const slider = document.getElementById('speed-slider');
+                const disp = document.getElementById('speed-disp');
+                slider.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value);
+                    Input.speedMod = val / 100;
+                    disp.innerText = val + "%";
+                });
+
+                // AI Slider Logic
+                const aiSlider = document.getElementById('ai-slider');
+                const aiDisp = document.getElementById('ai-disp');
+                aiSlider.addEventListener('input', (e) => {
+                    const lvl = parseInt(e.target.value);
+                    const cfg = AI_CONFIG[lvl];
+                    aiDisp.innerText = cfg.name;
+                    Game.updateAI(cfg);
+                    Log(`AI RECONFIGURED: ${cfg.name}`, "warn");
+                });
+
+                if('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+                    Input.setMode('tx');
+                    Log("TOUCH DETECTED. TRANSMITTER ACTIVE.", "sys");
+                }
+            },
+
+            setupStick: (areaId, knobId, callback) => {
+                const area = document.getElementById(areaId);
+                const knob = document.getElementById(knobId);
+                let dragging = false;
+                const maxDist = 40; 
+
+                const updatePos = (cX, cY) => {
+                    const rect = area.getBoundingClientRect();
+                    const center = rect.width / 2;
+                    let x = cX - rect.left - center;
+                    let y = cY - rect.top - center;
+                    const dist = Math.sqrt(x*x + y*y);
+                    if(dist > maxDist) {
+                        const ratio = maxDist / dist;
+                        x *= ratio; y *= ratio;
+                    }
+                    knob.style.transform = `translate(${x}px, ${y}px)`;
+                    callback(x/maxDist, y/maxDist);
+                };
+
+                const reset = () => {
+                    dragging = false;
+                    knob.style.transform = `translate(0px, 0px)`;
+                    knob.style.transition = "transform 0.2s";
+                    callback(0, 0);
+                    setTimeout(() => knob.style.transition = "", 200);
+                };
+
+                area.addEventListener('mousedown', e => { dragging = true; updatePos(e.clientX, e.clientY); });
+                window.addEventListener('mousemove', e => { if(dragging) updatePos(e.clientX, e.clientY); });
+                window.addEventListener('mouseup', reset);
+                area.addEventListener('touchstart', e => { dragging = true; updatePos(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); }, {passive: false});
+                window.addEventListener('touchmove', e => { if(dragging) { updatePos(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); } }, {passive: false});
+                window.addEventListener('touchend', reset);
+            },
+
+            setMode: (m) => {
+                Input.mode = m;
+                document.getElementById('btn-keys').className = m==='keys'?'toggle-btn active':'toggle-btn';
+                document.getElementById('btn-tx').className = m==='tx'?'toggle-btn active':'toggle-btn';
+                
+                const txOverlay = document.getElementById('tx-overlay');
+                const keyLegend = document.getElementById('key-legend');
+                
+                if(m === 'tx') {
+                    txOverlay.classList.add('active');
+                    keyLegend.style.opacity = '0.3';
+                    Log("TRANSMITTER LINK ESTABLISHED", "sys");
+                } else {
+                    txOverlay.classList.remove('active');
+                    keyLegend.style.opacity = '1';
+                    Log("KEYBOARD OVERRIDE ENGAGED", "warn");
+                }
+            },
+
+            getThrottle: () => {
+                let val = Input.mode === 'tx' ? Input.tx.throttle : (Input.keys.ArrowUp ? 1 : (Input.keys.ArrowDown ? -1 : 0));
+                return val * Input.speedMod; // Apply Speed Governor
+            },
+            getSteering: () => Input.mode === 'tx' ? Input.tx.steering : (Input.keys.ArrowRight ? 1 : (Input.keys.ArrowLeft ? -1 : 0)),
+            updateUI: () => {
+                if(Input.mode !== 'keys') return;
+                const map = { 'ArrowUp':'key-up', 'ArrowDown':'key-down', 'ArrowLeft':'key-left', 'ArrowRight':'key-right', ' ':'key-space' };
+                for(let k in map) {
+                    const el = document.getElementById(map[k]);
+                    if(Input.keys[k]) el.classList.add('active'); else el.classList.remove('active');
+                }
+            }
+        };
+
+        // --- PHYSICS ENTITIES ---
+        
+        const Ball = {
+            x: 0, y: 0, vx: 0, vy: 0, radius: 15,
+            friction: 0.985, elasticity: 0.8, mass: 0.5,
+            
+            reset: () => { Ball.x = 0; Ball.y = 0; Ball.vx = 0; Ball.vy = 0; },
+            
+            update: () => {
+                Ball.x += Ball.vx;
+                Ball.y += Ball.vy;
+                Ball.vx *= Ball.friction;
+                Ball.vy *= Ball.friction;
+                
+                // Arena Bounds (Simple Box)
+                const hw = Arena.width/2 - Ball.radius;
+                const hh = Arena.height/2 - Ball.radius;
+                
+                // Goal logic handled in Game loop, here just walls
+                if(Ball.y < -hh) { Ball.y = -hh; Ball.vy *= -Ball.elasticity; }
+                if(Ball.y > hh) { Ball.y = hh; Ball.vy *= -Ball.elasticity; }
+                
+                // Side walls (excluding goal area approx)
+                if(Math.abs(Ball.y) > 100) { // Goal is 200px wide
+                    if(Ball.x < -hw) { Ball.x = -hw; Ball.vx *= -Ball.elasticity; }
+                    if(Ball.x > hw) { Ball.x = hw; Ball.vx *= -Ball.elasticity; }
+                }
+            },
+            
+            draw: (ctx) => {
+                ctx.save();
+                ctx.translate(Ball.x, Ball.y);
+                ctx.fillStyle = '#fff';
+                ctx.shadowBlur = 10; ctx.shadowColor = '#fff';
+                ctx.beginPath(); ctx.arc(0, 0, Ball.radius, 0, Math.PI*2); ctx.fill();
+                // Pattern
+                ctx.strokeStyle = '#333'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(0, 0, Ball.radius-2, 0, Math.PI*2); ctx.stroke();
+                ctx.restore();
+            }
+        };
+
+        class Bot {
+            constructor(color, isAI) {
+                this.x = 0; this.y = 0; this.vx = 0; this.vy = 0;
+                this.angle = 0; this.speed = 0;
+                this.color = color;
+                this.isAI = isAI;
+                this.radius = 35; // Collision radius (Increased for carrying)
+                
+                // Physics Config
+                this.accel = 0.4;
+                this.friction = 0.94;
+                this.turnSpeed = 0.08;
+                this.maxSpeed = 12;
+            }
+
+            // Set AI stats
+            configure(cfg) {
+                this.accel = cfg.accel;
+                this.turnSpeed = cfg.turn;
+                this.friction = cfg.friction;
+            }
+
+            reset(startX) {
+                this.x = startX; this.y = 0;
+                this.vx = 0; this.vy = 0; this.speed = 0;
+                this.angle = this.isAI ? Math.PI : 0; // Face center
+            }
+
+            update(targetX, targetY) {
+                let throttle = 0;
+                let steering = 0;
+
+                if (this.isAI) {
+                    // AI Logic: Defend Right Goal
+                    const goalX = Arena.width/2;
+                    const defX = Ball.x + (goalX - Ball.x) * 0.3; // Point between ball and goal
+                    
+                    const dx = defX - this.x;
+                    const dy = Ball.y - this.y;
+                    
+                    const targetAngle = Math.atan2(dy, dx);
+                    
+                    let diff = targetAngle - this.angle;
+                    while (diff <= -Math.PI) diff += Math.PI*2;
+                    while (diff > Math.PI) diff -= Math.PI*2;
+                    
+                    if (Math.abs(diff) > 0.1) steering = Math.sign(diff);
+                    
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    if (Math.abs(diff) < 1.0 && dist > 20) throttle = 1;
+                    else if (dist > 100) throttle = 0.5; 
+                    
+                } else {
+                    // Player Control
+                    throttle = Input.getThrottle();
+                    steering = Input.getSteering();
+                }
+
+                // Physics
+                this.speed += throttle * this.accel;
+                if (Math.abs(this.speed) > 0.1) {
+                    this.angle += steering * this.turnSpeed * Math.sign(this.speed);
+                }
+                
+                this.speed *= this.friction;
+                this.vx = Math.cos(this.angle) * this.speed;
+                this.vy = Math.sin(this.angle) * this.speed;
+                
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Arena Collision
+                const hw = Arena.width/2 - this.radius;
+                const hh = Arena.height/2 - this.radius;
+                if(this.x < -hw) this.x = -hw; if(this.x > hw) this.x = hw;
+                if(this.y < -hh) this.y = -hh; if(this.y > hh) this.y = hh;
+
+                // Ball Collision check
+                const dx = Ball.x - this.x;
+                const dy = Ball.y - this.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                
+                if (dist < (this.radius + Ball.radius)) {
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    
+                    const impact = Math.abs(this.speed) * 1.5 + 2;
+                    Ball.vx += nx * impact;
+                    Ball.vy += ny * impact;
+                    
+                    this.x -= nx * 2;
+                    this.y -= ny * 2;
+                    this.speed *= 0.5;
+                    Camera.shake = 3;
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                
+                // --- BOT SHAPE DESIGN (HEAVY STRIKER) ---
+                // Scale factor for 35 radius
+                // Base size roughly 70x70 bounding box
+                
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(-25, -30, 50, 60);
+
+                // Tracks (Treads)
+                ctx.fillStyle = '#111';
+                // Left Track
+                ctx.fillRect(-22, -35, 44, 12); 
+                // Right Track
+                ctx.fillRect(-22, 23, 44, 12);
+                
+                // Tread Details
+                ctx.fillStyle = '#333';
+                for(let i=0; i<6; i++) { // More treads
+                    ctx.fillRect(-20 + (i*7), -35, 2, 12);
+                    ctx.fillRect(-20 + (i*7), 23, 2, 12);
+                }
+
+                // Main Chassis Body
+                ctx.fillStyle = '#222';
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                // Wider body
+                ctx.roundRect(-15, -22, 40, 44, 6);
+                ctx.fill(); ctx.stroke();
+                
+                // Kicker Plate / Capture Claw (Front)
+                // This shape helps "hold" the ball visually
+                ctx.fillStyle = '#444';
+                ctx.strokeStyle = '#888'; ctx.lineWidth = 1;
+                
+                // Upper Claw
+                ctx.beginPath(); ctx.moveTo(25, -20); ctx.lineTo(35, -10); ctx.lineTo(35, -18); ctx.fill(); ctx.stroke();
+                // Lower Claw
+                ctx.beginPath(); ctx.moveTo(25, 20); ctx.lineTo(35, 10); ctx.lineTo(35, 18); ctx.fill(); ctx.stroke();
+                
+                // Central Bumper
+                ctx.fillRect(25, -10, 4, 20);
+
+                // Sensor Dome / Core
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 15; ctx.shadowColor = this.color;
+                ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0; // Reset
+                
+                // Direction Arrow (On top of dome)
+                ctx.fillStyle = 'rgba(255,255,255,0.9)';
+                ctx.beginPath();
+                ctx.moveTo(6, 0); ctx.lineTo(-4, 5); ctx.lineTo(-4, -5);
+                ctx.fill();
+                
+                ctx.restore();
+            }
+        }
+
+        const Arena = {
+            width: 1200, height: 800,
+            goalH: 200,
+            
+            draw: (ctx) => {
+                const w = Arena.width/2; const h = Arena.height/2;
+                
+                // Field
+                ctx.strokeStyle = '#333'; ctx.lineWidth = 4;
+                ctx.strokeRect(-w, -h, Arena.width, Arena.height);
+                
+                // Center Circle
+                ctx.beginPath(); ctx.arc(0,0, 100, 0, Math.PI*2); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(0, h); ctx.stroke();
+                
+                // Goals
+                const gh = Arena.goalH/2;
+                
+                // Left Goal (Player defends)
+                ctx.strokeStyle = '#00f3ff'; ctx.lineWidth = 4;
+                ctx.shadowBlur = 10; ctx.shadowColor = '#00f3ff';
+                ctx.strokeRect(-w-40, -gh, 40, Arena.goalH);
+                
+                // Right Goal (Enemy defends)
+                ctx.strokeStyle = '#ffae00'; ctx.shadowColor = '#ffae00';
+                ctx.strokeRect(w, -gh, 40, Arena.goalH);
+                
+                ctx.shadowBlur = 0;
+            }
+        };
+
+        const Camera = {
+            x: 0, y: 0, zoom: 0.8, shake: 0,
+            
+            update: (tx, ty) => {
+                // Smooth Pan
+                Camera.x += (tx - Camera.x) * 0.1;
+                Camera.y += (ty - Camera.y) * 0.1;
+                
+                // MOBILE OPTIMIZATION: DYNAMIC ZOOM
+                const minDim = Math.min(Game.w, Game.h);
+                const isMobile = minDim < 600;
+                
+                // Calculate distance between Player and Ball
+                const dist = Math.sqrt(Math.pow(Game.player.x - Ball.x, 2) + Math.pow(Game.player.y - Ball.y, 2));
+                
+                // Base zoom is lower on mobile to see more field
+                let targetZoom = isMobile ? 0.5 : 0.8; 
+                
+                // Zoom out if player is far from ball
+                if (dist > 300) {
+                    targetZoom -= (dist - 300) * 0.0005;
+                }
+                
+                // Clamp limits
+                const minZoom = isMobile ? 0.25 : 0.4;
+                const maxZoom = isMobile ? 0.7 : 1.2;
+                targetZoom = Math.max(minZoom, Math.min(maxZoom, targetZoom));
+
+                Camera.zoom += (targetZoom - Camera.zoom) * 0.05;
+
+                // Shake Decay
+                if(Camera.shake > 0) Camera.shake *= 0.9;
+                if(Camera.shake < 0.5) Camera.shake = 0;
+            },
+            
+            apply: (ctx, w, h) => {
+                ctx.translate(w/2, h/2);
+                ctx.scale(Camera.zoom, Camera.zoom);
+                const sx = (Math.random()-0.5)*Camera.shake;
+                const sy = (Math.random()-0.5)*Camera.shake;
+                ctx.translate(-Camera.x + sx, -Camera.y + sy);
+            }
+        };
+
+        // --- GAME LOOP ---
+        const Game = {
+            canvas: document.getElementById('race-canvas'),
+            ctx: null, w: 0, h: 0,
+            player: new Bot('#00f3ff', false),
+            enemy: new Bot('#ffae00', true),
+            scores: { p:0, e:0 },
+            
+            init: () => {
+                Game.ctx = Game.canvas.getContext('2d');
+                Game.resize();
+                window.addEventListener('resize', Game.resize);
+                Input.init();
+                
+                // Load default AI level (1) - Lowest
+                Game.updateAI(AI_CONFIG[1]);
+                
+                Game.reset();
+                Game.loop();
+                Log("ARENA CONNECTED. MATCH START.", "sys");
+            },
+
+            updateAI: (cfg) => {
+                Game.enemy.configure(cfg);
+            },
+
+            resize: () => {
+                Game.w = Game.canvas.parentElement.offsetWidth;
+                Game.h = Game.canvas.parentElement.offsetHeight;
+                Game.canvas.width = Game.w;
+                Game.canvas.height = Game.h;
+            },
+
+            reset: () => {
+                Ball.reset();
+                Game.player.reset(-300); // Left Side
+                Game.enemy.reset(300);   // Right Side
+                Log("POSITIONS RESET", "warn");
+            },
+
+            checkGoal: () => {
+                const w = Arena.width/2;
+                const gh = Arena.goalH/2;
+                
+                if (Math.abs(Ball.y) < gh) {
+                    if (Ball.x > w) { // Ball went Right -> Player Scores
+                        Game.scores.p++;
+                        Log("GOAL! PLAYER SCORES!", "goal");
+                        Game.reset();
+                    } else if (Ball.x < -w) { // Ball went Left -> Enemy Scores
+                        Game.scores.e++;
+                        Log("GOAL! ENEMY SCORES!", "crit");
+                        Game.reset();
+                    }
+                }
+            },
+
+            loop: () => {
+                // Update
+                Game.player.update();
+                Game.enemy.update();
+                Ball.update();
+                Game.checkGoal();
+                
+                // Camera tracks midpoint between player and ball
+                const cx = (Game.player.x + Ball.x) / 2;
+                const cy = (Game.player.y + Ball.y) / 2;
+                Camera.update(cx, cy);
+
+                // UI
+                document.getElementById('score-p').innerText = Game.scores.p;
+                document.getElementById('score-e').innerText = Game.scores.e;
+                document.getElementById('val-speed').innerText = Math.floor(Math.abs(Game.player.speed)*10);
+                document.getElementById('txt-g').innerText = Math.floor(Camera.shake).toFixed(1) + "G";
+
+                // Draw
+                const ctx = Game.ctx;
+                ctx.fillStyle = '#050505';
+                ctx.fillRect(0, 0, Game.w, Game.h);
+
+                ctx.save();
+                Camera.apply(ctx, Game.w, Game.h);
+                
+                // Draw Grid
+                ctx.strokeStyle = 'rgba(255,255,255,0.02)'; ctx.lineWidth=2;
+                ctx.beginPath();
+                for(let i=-1000; i<1000; i+=100) { ctx.moveTo(i, -1000); ctx.lineTo(i, 1000); ctx.moveTo(-1000, i); ctx.lineTo(1000, i); }
+                ctx.stroke();
+
+                Arena.draw(ctx);
+                Ball.draw(ctx);
+                Game.player.draw(ctx);
+                Game.enemy.draw(ctx);
+                
+                ctx.restore();
+
+                requestAnimationFrame(Game.loop);
+            }
+        };
+
+        window.onload = Game.init;
+
+    </script>
+</body>
+</html>
